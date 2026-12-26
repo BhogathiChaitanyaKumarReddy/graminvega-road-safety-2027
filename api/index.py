@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 from fastapi import FastAPI, Query
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from src.physics import RoadConditions, assess_vehicle_risk
 
@@ -20,6 +20,11 @@ CONDITION_PRESETS = {
 @app.get("/", response_class=HTMLResponse)
 def index() -> str:
     return (Path(__file__).resolve().parent / "ui.html").read_text(encoding="utf-8")
+
+
+@app.get("/real_highway.mp4")
+def real_highway_video() -> FileResponse:
+    return FileResponse(Path(__file__).resolve().parent / "real_highway.mp4", media_type="video/mp4")
 
 
 @app.get("/api/health")
