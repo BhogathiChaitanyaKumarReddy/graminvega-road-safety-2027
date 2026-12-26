@@ -62,6 +62,14 @@ def get_benchmarks() -> JSONResponse:
     return JSONResponse({})
 
 
+@app.get("/api/corridors")
+def get_corridors() -> JSONResponse:
+    osm_path = ROOT_DIR / "data" / "osm_corridors.json"
+    if osm_path.exists():
+        return JSONResponse(json.loads(osm_path.read_text(encoding="utf-8")))
+    return JSONResponse([])
+
+
 @app.get("/api/simulate")
 def simulate_risk(
     speed_kmh: float = Query(88.0, ge=5.0, le=180.0),
