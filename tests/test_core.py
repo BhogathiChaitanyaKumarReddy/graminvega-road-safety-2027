@@ -6,7 +6,14 @@ from fastapi.testclient import TestClient
 
 from src.app import app
 from src.beacon_hw import HardwareBeaconBridge
-from src.physics import RoadConditions, assess_vehicle_risk, safe_speed_for_sight_kmh, stopping_sight_distance_m
+from src.physics import (
+    RoadConditions,
+    assess_vehicle_risk,
+    curve_safe_speed_lateral_kmh,
+    detect_crash_event,
+    safe_speed_for_sight_kmh,
+    stopping_sight_distance_m,
+)
 from src.weather import estimate_weather
 
 
@@ -53,3 +60,20 @@ def test_hardware_beacon_bridge_commands():
     assert hw.send_state("CRITICAL") == "FLASH_RED_12HZ"
     assert hw.send_state("CAUTION") == "PULSE_AMBER"
     assert hw.send_state("SAFE") == "IDLE"
+
+
+def test_irc73_lateral_curve_and_vru_cap():
+    lat_spd = curve_safe_speed_lateral_kmh(radius_m=90.0, superelevation=0.05, lateral_friction=0.15)
+    assert 40.0 <= lat_spd <= 55.0
+    cond = RoadConditions(available_sight_m=80.0, friction=0.35, grade=0.0, reaction_time_s=2.5)
+    risk = assess_vehicle_risk(45.0, 40.0, cond, vru_present=True)
+    assert risk.safe_speed_kmh <= 35.0
+    assert risk.risk_level == "CRITICAL"
+
+
+def test_crash_detection_triggers_108_alert():
+    evt = detect_crash_event(prev_speed_kmh=78.0, curr_speed_kmh=2.0, dt_s=0.4, pos_m=(2.1, 32.5), vehicle_class="two_wheeler")
+    assert evt is not None
+    assert evt["event"] == "PROBABLE_CRASH_108_ALERT"
+    assert evt["severity_proxy"] == "HIGH"
+    assert detect_crash_event(prev_speed_kmh=55.0, curr_speed_kmh=42.0, dt_s=0.4, pos_m=(2.0, 30.0)) is None

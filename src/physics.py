@@ -84,8 +84,9 @@ def assess_vehicle_risk(
     cond: RoadConditions,
     speed_std_kmh: float = 0.0,
     vehicle_class: str = "car",
+    vru_present: bool = False,
 ) -> RiskAssessment:
-    """Evaluate crash risk using fail-safe 95% UCB speed and class-specific braking physics."""
+    """Evaluate crash risk using fail-safe 95% UCB speed, VRU cap, and class-specific braking physics."""
     vp = VEHICLE_PHYSICS.get(vehicle_class, VEHICLE_PHYSICS["car"])
     eff_friction = cond.friction * vp["friction_scale"]
     eff_reaction = cond.reaction_time_s + vp["reaction_bonus_s"]
@@ -94,18 +95,21 @@ def assess_vehicle_risk(
     ssd = stopping_sight_distance_m(speed_kmh, eff_friction, cond.grade, eff_reaction, cond.gravity)
     ssd_95 = stopping_sight_distance_m(speed_ucb, eff_friction, cond.grade, eff_reaction, cond.gravity)
     safe_spd = safe_speed_for_sight_kmh(cond.available_sight_m, eff_friction, cond.grade, eff_reaction, cond.gravity)
+    if vru_present:
+        safe_spd = min(safe_spd, 35.0)
 
     v_mps = max(0.5, speed_kmh / 3.6)
     ttc = round(max(0.0, distance_to_hazard_m) / v_mps, 2)
     margin = round(cond.available_sight_m - ssd_95, 2)
 
     ratio_95 = ssd_95 / max(1.0, cond.available_sight_m)
-    raw_score = min(1.0, max(0.0, (ratio_95 - 0.45) / 0.75) * vp["risk_weight"])
+    raw_score = min(1.0, max(0.0, (ratio_95 - 0.45) / 0.75) * vp["risk_weight"] * (1.25 if vru_present else 1.0))
 
     if ratio_95 >= 1.0 or speed_kmh > safe_spd + 5.0:
         level = "CRITICAL"
+        vru_tag = " + VRU AHEAD" if vru_present else ""
         msg = (
-            f"SLOW DOWN [{vehicle_class.upper()}]! {speed_kmh:.0f}±{speed_std_kmh:.0f} km/h "
+            f"SLOW DOWN [{vehicle_class.upper()}{vru_tag}]! {speed_kmh:.0f}+/-{speed_std_kmh:.0f} km/h "
             f"(SSD95 {ssd_95:.0f}m > Sight {cond.available_sight_m:.0f}m)"
         )
     elif ratio_95 >= 0.78 or speed_kmh > safe_spd - 5.0:
@@ -130,3 +134,38 @@ def assess_vehicle_risk(
         risk_level=level,
         alert_message=msg,
     )
+
+
+def curve_safe_speed_lateral_kmh(
+    radius_m: float,
+    superelevation: float = 0.05,
+    lateral_friction: float = 0.15,
+    gravity: float = 9.81,
+) -> float:
+    """IRC:73 horizontal curve rollover/skid speed limit: v = sqrt(g * R * (e + f_lat))."""
+    if radius_m <= 5.0:
+        return 15.0
+    v_mps = math.sqrt(gravity * radius_m * max(0.05, superelevation + lateral_friction))
+    return round(v_mps * 3.6, 1)
+
+
+def detect_crash_event(
+    prev_speed_kmh: float,
+    curr_speed_kmh: float,
+    dt_s: float,
+    pos_m: tuple[float, float],
+    vehicle_class: str = "car",
+) -> dict | None:
+    """Detect probable impact via abrupt deceleration spike (>25 km/h drop in <0.6s) for 108 dispatch."""
+    if dt_s <= 0.0 or dt_s > 0.65:
+        return None
+    drop = prev_speed_kmh - curr_speed_kmh
+    if drop >= 25.0 and curr_speed_kmh <= 8.0:
+        return {
+            "event": "PROBABLE_CRASH_108_ALERT",
+            "delta_v_kmh": round(drop, 1),
+            "vehicle_class": vehicle_class,
+            "pos_m": [round(pos_m[0], 2), round(pos_m[1], 2)],
+            "severity_proxy": "HIGH" if vehicle_class in ("two_wheeler", "heavy_vehicle") or drop >= 45.0 else "MODERATE",
+        }
+    return None
