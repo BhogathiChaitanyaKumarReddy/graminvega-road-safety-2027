@@ -3,12 +3,17 @@
 import numpy as np
 from src.advanced_its import (
     blur_privacy_regions,
+    build_irad_crash_record,
     compute_head_on_ttc,
     cost_benefit_summary,
+    detect_brake_lights,
+    detect_wrong_way,
     encode_lorawan_packet,
+    estimate_curve_radius_and_grade,
     estimate_dcp_visibility_m,
     fatigue_and_hydroplane_adjust,
     forensic_crash_hash,
+    rear_end_shockwave_risk,
 )
 
 
@@ -41,3 +46,16 @@ def test_lorawan_packet_forensic_hash_and_cba():
     assert h1 == h2 and len(h1) == 64
     cba = cost_benefit_summary(190)
     assert cba["cost_ratio"] > 180.0
+
+
+def test_wrong_way_brake_lights_shockwave_and_irad():
+    assert detect_wrong_way((0.0, 15.0), expected_dir=(0.0, -1.0)) is True
+    assert detect_wrong_way((0.0, -15.0), expected_dir=(0.0, -1.0)) is False
+    red_roi = np.full((30, 60, 3), (0, 0, 255), dtype=np.uint8)
+    assert detect_brake_lights(red_roi) > 0.9
+    sw = rear_end_shockwave_risk(lead_speed_kmh=26.0, follow_speed_kmh=80.0, gap_m=22.0)
+    assert sw["risk"] == "CRITICAL"
+    gis = estimate_curve_radius_and_grade((20.8000, 85.1000, 110.0), (20.8005, 85.1005, 108.0), (20.8008, 85.1012, 106.0))
+    assert gis["radius_m"] > 10.0 and gis["grade"] < 0.0
+    irad = build_irad_crash_record("NH55-KM42", 48.0, "two_wheeler", 20.8005, 85.1005)
+    assert irad["severity"] == "FATAL_HIGH_RISK" and len(irad["sha256"]) == 64

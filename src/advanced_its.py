@@ -100,3 +100,65 @@ def cost_benefit_summary(nodes_deployed: int = 100, node_cost_inr: int = 4200, r
         "radar_gantries_equivalent": gantries_equiv,
         "cost_ratio": round(radar_cost_inr / max(1, node_cost_inr), 1),
     }
+
+
+def detect_wrong_way(vel_mps: Tuple[float, float], expected_dir: Tuple[float, float] = (0.0, -1.0)) -> bool:
+    """Domain 1 (#18): Flag wrong-way driving when velocity opposes lane unit vector."""
+    speed = math.hypot(vel_mps[0], vel_mps[1])
+    if speed < 1.5:
+        return False
+    dot = (vel_mps[0] * expected_dir[0] + vel_mps[1] * expected_dir[1]) / speed
+    return dot < -0.5
+
+
+def detect_brake_lights(roi_bgr: np.ndarray) -> float:
+    """Domain 1 (#10): Estimate tail-light red saturation ratio in rear-vehicle ROI [0..1]."""
+    if roi_bgr is None or roi_bgr.size == 0:
+        return 0.0
+    hsv = cv2.cvtColor(roi_bgr, cv2.COLOR_BGR2HSV)
+    m1 = cv2.inRange(hsv, np.array([0, 140, 160]), np.array([10, 255, 255]))
+    m2 = cv2.inRange(hsv, np.array([165, 140, 160]), np.array([180, 255, 255]))
+    return round(float(np.mean((m1 | m2) > 0)), 4)
+
+
+def rear_end_shockwave_risk(lead_speed_kmh: float, follow_speed_kmh: float, gap_m: float) -> Dict[str, float | str]:
+    """Domain 2/3 (#70, #110): Speed-differential rear-end conflict risk against slow tractor/truck."""
+    dv_mps = (follow_speed_kmh - lead_speed_kmh) / 3.6
+    if dv_mps <= 0.5 or gap_m <= 0.0:
+        return {"ttc_s": 99.0, "risk": "SAFE"}
+    ttc = round(gap_m / dv_mps, 2)
+    risk = "CRITICAL" if ttc < 2.0 else ("CAUTION" if ttc < 4.0 else "SAFE")
+    return {"ttc_s": ttc, "risk": risk}
+
+
+def estimate_curve_radius_and_grade(
+    p1: Tuple[float, float, float],
+    p2: Tuple[float, float, float],
+    p3: Tuple[float, float, float],
+) -> Dict[str, float]:
+    """Domain 8 (#356, #365): Estimate horizontal curve radius (m) & grade from 3 (lat, lon, elev_m) points."""
+    lat0 = math.radians(p2[0])
+    to_xy = lambda p: ((p[1] - p2[1]) * 111320.0 * math.cos(lat0), (p[0] - p2[0]) * 110540.0)
+    x1, y1 = to_xy(p1)
+    x3, y3 = to_xy(p3)
+    a = math.hypot(x1, y1)
+    b = math.hypot(x3, y3)
+    c = math.hypot(x3 - x1, y3 - y1)
+    area2 = abs(x1 * y3 - y1 * x3)
+    radius = 999.0 if area2 < 1e-3 else round((a * b * c) / (2.0 * area2), 1)
+    grade = round((p3[2] - p1[2]) / max(1.0, a + b), 4)
+    return {"radius_m": min(999.0, radius), "grade": grade}
+
+
+def build_irad_crash_record(node_id: str, delta_v_kmh: float, vehicle_class: str, lat: float, lon: float) -> dict:
+    """Domain 7 (#328, #348): Standardized iRAD/e-DAR JSON crash record with SHA-256 digest."""
+    record = {
+        "schema": "MoRTH-iRAD-Edge-v1",
+        "node_id": node_id,
+        "vehicle_class": vehicle_class,
+        "delta_v_kmh": round(delta_v_kmh, 1),
+        "location": {"lat": round(lat, 6), "lon": round(lon, 6)},
+        "severity": "FATAL_HIGH_RISK" if delta_v_kmh >= 45.0 or vehicle_class == "two_wheeler" else "GRIEVOUS",
+    }
+    record["sha256"] = forensic_crash_hash(record)
+    return record
