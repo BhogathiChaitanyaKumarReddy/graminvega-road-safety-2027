@@ -1,5 +1,6 @@
 """FastAPI backend for GraminVega Edge-AI Speed & Blind-Curve Warning System."""
 
+from contextlib import asynccontextmanager
 import json
 import time
 from pathlib import Path
@@ -20,7 +21,19 @@ DATA_DIR = ROOT_DIR / "data" / "scenarios"
 WEB_DIR = ROOT_DIR / "web"
 CONFIG_PATH = ROOT_DIR / "config.yaml"
 
-app = FastAPI(title="GraminVega Edge-AI Road Safety", version="1.0.0")
+def _ensure_scenarios() -> None:
+    gt_file = DATA_DIR / "ground_truth.json"
+    if not gt_file.exists():
+        generate_all_scenarios(DATA_DIR)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    _ensure_scenarios()
+    yield
+
+
+app = FastAPI(title="GraminVega Edge-AI Road Safety", version="1.0.0", lifespan=lifespan)
 
 # Shared runtime telemetry state
 STATE: Dict = {
@@ -52,17 +65,6 @@ def _load_config() -> dict:
         "site": {"available_sight_distance_m": 65.0, "road_grade": -0.02},
         "camera": {"fps": 25, "width": 640, "height": 360, "road_width_m": 7.0, "road_length_m": 90.0},
     }
-
-
-def _ensure_scenarios() -> None:
-    gt_file = DATA_DIR / "ground_truth.json"
-    if not gt_file.exists():
-        generate_all_scenarios(DATA_DIR)
-
-
-@app.on_event("startup")
-def startup_event() -> None:
-    _ensure_scenarios()
 
 
 @app.get("/", response_class=HTMLResponse)
