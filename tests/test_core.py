@@ -5,6 +5,7 @@ import numpy as np
 from fastapi.testclient import TestClient
 
 from src.app import app
+from src.beacon_hw import HardwareBeaconBridge
 from src.physics import RoadConditions, assess_vehicle_risk, safe_speed_for_sight_kmh, stopping_sight_distance_m
 from src.weather import estimate_weather
 
@@ -45,3 +46,10 @@ def test_api_endpoints_work():
     res_sc = client.get("/api/scenarios")
     assert res_sc.status_code == 200
     assert len(res_sc.json()["scenarios"]) >= 4
+
+
+def test_hardware_beacon_bridge_commands():
+    hw = HardwareBeaconBridge()
+    assert hw.send_state("CRITICAL") == "FLASH_RED_12HZ"
+    assert hw.send_state("CAUTION") == "PULSE_AMBER"
+    assert hw.send_state("SAFE") == "IDLE"

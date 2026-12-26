@@ -11,6 +11,7 @@ import yaml
 from fastapi import FastAPI, File, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
+from src.beacon_hw import HardwareBeaconBridge
 from src.physics import RoadConditions, assess_vehicle_risk, safe_speed_for_sight_kmh
 from src.tracker import MonocularSpeedTracker
 from src.video_gen import SCENARIO_SPECS, generate_all_scenarios
@@ -34,6 +35,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="GraminVega Edge-AI Road Safety", version="1.0.0", lifespan=lifespan)
+BEACON_HW = HardwareBeaconBridge()
 
 # Shared runtime telemetry state
 STATE: Dict = {
@@ -225,8 +227,10 @@ def _annotate_frame(frame: np.ndarray, tracker: MonocularSpeedTracker, cfg: dict
         "friction": weather.recommended_friction,
         "safe_speed_kmh": safe_spd,
     }
+    beacon_cmd = BEACON_HW.send_state(top_level)
     STATE["beacon"] = {
         "level": top_level,
+        "cmd": beacon_cmd,
         "message": top_msg,
         "active_vehicles": len(tracks),
         "max_speed_kmh": round(max_spd, 1),
