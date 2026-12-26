@@ -1,0 +1,16 @@
+yolov8n.pt
+data/scenarios/
+data/uploads/
+docs/
+tests/
+web/
+requirements.txt
+evaluate.py
+run_demo.py
+Dockerfile
+render.yaml
+GraminVega_PoC.zip
+submission_package/
+.git/
+__pycache__/
+.pytest_cache/

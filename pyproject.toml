@@ -1,0 +1,7 @@
+[project]
+name = "graminvega-road-safety"
+version = "1.0.0"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115.0",
+]

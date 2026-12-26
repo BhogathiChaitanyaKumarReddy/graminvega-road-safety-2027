@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GraminVega-Pro &mdash; Edge-AI Blind-Curve &amp; Speed Warning ITS</title>
+  <style>
+    :root {
+      --bg: #070b12;
+      --card: #101723;
+      --card2: #0c121c;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --blue: #38bdf8;
+      --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 16px 22px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .brand h1 { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.02em; }
+    .brand p { font-size: 0.82rem; color: var(--muted); }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--blue);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      text-decoration: none;
+    }
+    .grid { display: grid; grid-template-columns: 1.45fr 1fr; gap: 16px; }
+    @media (max-width: 1020px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 15px;
+    }
+    .card h2 {
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .tab-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    button, .file-btn {
+      background: #172032;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    button:hover, .file-btn:hover { border-color: var(--blue); }
+    button.active { background: rgba(56, 189, 248, 0.18); border-color: var(--blue); color: var(--blue); font-weight: 600; }
+    .controls { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px; }
+    .ctrl label { display: block; font-size: 0.75rem; color: var(--muted); margin-bottom: 3px; }
+    .ctrl input, .ctrl select {
+      width: 100%;
+      background: var(--card2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 9px;
+      font-size: 0.82rem;
+    }
+    .beacon-box {
+      padding: 14px;
+      border-radius: 10px;
+      border: 2px solid var(--green);
+      background: rgba(34, 197, 94, 0.08);
+      margin-bottom: 12px;
+    }
+    .beacon-box.CAUTION { border-color: var(--amber); background: rgba(245, 158, 11, 0.12); }
+    .beacon-box.CRITICAL { border-color: var(--red); background: rgba(239, 68, 68, 0.18); }
+    .beacon-title { font-size: 1.02rem; font-weight: 700; margin-bottom: 3px; }
+    .metrics-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+    .metric { background: var(--card2); border: 1px solid var(--border); border-radius: 8px; padding: 9px; }
+    .metric .label { font-size: 0.7rem; color: var(--muted); }
+    .metric .val { font-size: 1.05rem; font-weight: 700; margin-top: 2px; }
+    pre.payload {
+      background: #06090f;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 0.74rem;
+      color: #7dd3fc;
+      overflow-x: auto;
+      margin-top: 8px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+    th, td { text-align: left; padding: 6px 5px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    .bottom-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-top: 16px; }
+    @media (max-width: 1020px) { .bottom-grid { grid-template-columns: 1fr; } }
+    .ablation-bar { height: 10px; border-radius: 99px; background: #1e293b; overflow: hidden; margin-top: 4px; }
+    .ablation-fill { height: 100%; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>GraminVega-Pro &mdash; Intelligent Blind-Curve &amp; Speed Warning ITS</h1>
+      <p>Theme 1: Safer Speeds on Rural Roads &amp; Highways &bull; Heteroscedastic Kalman + IRC:73 SSD<sub>95</sub> + Class-Aware Physics</p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <a class="pill" href="https://github.com/BhogathiChaitanyaKumarReddy/graminvega-road-safety-2027" target="_blank">GitHub (YOLOv8n + Docs)</a>
+      <span class="pill" id="cond-pill">CLEAR_DAY</span>
+      <span class="pill" style="color:var(--green); border-color:rgba(34,197,94,0.35); background:rgba(34,197,94,0.1);" id="solar-pill">Solar 8.4W &bull; Bat 94%</span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <h2>
+        <span>Multi-Vehicle Bird's-Eye Homography Radar &amp; Real-Time AI Vision</span>
+        <span style="font-size:0.74rem; color:var(--blue);" id="mode-badge">Physics + Conflict Sim</span>
+      </h2>
+
+      <div class="tab-row">
+        <button class="active" id="btn-sim-mode" onclick="setMode('sim')">Multi-Vehicle Curve Sim</button>
+        <button id="btn-cam-mode" onclick="enableBrowserAI('webcam')">Live Webcam (TF.js AI)</button>
+        <label class="file-btn">
+          Run AI on Your Video (.mp4)
+          <input type="file" id="video-upload" accept="video/*" style="display:none" />
+        </label>
+      </div>
+
+      <div id="sim-stage">
+        <canvas id="radar" width="680" height="210" style="width:100%; background:#06090f; border:1px solid var(--border); border-radius:8px;"></canvas>
+      </div>
+      <div id="ai-stage" style="display:none; position:relative;">
+        <video id="ai-video" playsinline muted style="display:none;"></video>
+        <canvas id="ai-canvas" width="680" height="320" style="width:100%; background:#06090f; border:1px solid var(--border); border-radius:8px;"></canvas>
+      </div>
+
+      <div class="controls">
+        <div class="ctrl">
+          <label>Lead Vehicle Speed: <strong id="lbl-spd">88</strong> km/h</label>
+          <input type="range" id="in-spd" min="20" max="130" value="88" />
+        </div>
+        <div class="ctrl">
+          <label>Curve Sight Distance: <strong id="lbl-sight">65</strong> m</label>
+          <input type="range" id="in-sight" min="25" max="110" value="65" />
+        </div>
+        <div class="ctrl">
+          <label>Weather / Visibility Condition</label>
+          <select id="in-cond">
+            <option value="CLEAR_DAY">Clear Day (f=0.35, tr=2.5s)</option>
+            <option value="NIGHT_GLARE">Unlit Night + Glare (f=0.32, tr=3.0s)</option>
+            <option value="FOG_RAIN">Monsoon Rain &amp; Fog (f=0.25, tr=2.8s)</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <label>Vehicle Class (Metric Width Classifier)</label>
+          <select id="in-cls">
+            <option value="car">Car / SUV (f_scale=1.00)</option>
+            <option value="two_wheeler">Two-Wheeler (f_scale=0.90, 46.2% deaths)</option>
+            <option value="heavy_vehicle">Heavy Truck / Tractor (f_scale=0.80, +0.3s)</option>
+          </select>
+        </div>
+      </div>
+
+      <h2 style="margin-top:14px;">Live Time-Series Physics: SSD<sub>95</sub> (Red) vs. Sight Distance (Amber)</h2>
+      <canvas id="chart" width="680" height="105" style="width:100%; background:#06090f; border:1px solid var(--border); border-radius:8px;"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>Upstream Solar Beacon &amp; IRC:73 Fail-Safe Engine</h2>
+      <div class="beacon-box" id="beacon-box">
+        <div class="beacon-title" id="beacon-level">BEACON: --</div>
+        <div id="beacon-msg" style="font-size:0.84rem;">Initializing...</div>
+      </div>
+
+      <div class="metrics-row">
+        <div class="metric"><div class="label">Safe Curve Limit</div><div class="val" id="m-safe">--</div></div>
+        <div class="metric"><div class="label">Effective Sight</div><div class="val" id="m-sight">--</div></div>
+        <div class="metric"><div class="label">Risk Score (0&ndash;1)</div><div class="val" id="m-risk">--</div></div>
+      </div>
+      <div class="metrics-row">
+        <div class="metric"><div class="label">Nominal SSD</div><div class="val" id="m-ssd">--</div></div>
+        <div class="metric"><div class="label">Fail-Safe SSD<sub>95</sub></div><div class="val" id="m-ssd95">--</div></div>
+        <div class="metric"><div class="label">Safety Margin</div><div class="val" id="m-margin">--</div></div>
+      </div>
+
+      <h2 style="margin-top:10px;">V2X / LoRaWAN Edge Alert Packet (Live Telemetry)</h2>
+      <pre class="payload" id="lora-payload">{}</pre>
+    </div>
+  </div>
+
+  <div class="bottom-grid">
+    <div class="card">
+      <h2>Multi-Condition Benchmark (evaluate.py)</h2>
+      <table>
+        <thead><tr><th>Scenario</th><th>Recall</th><th>MAE</th><th>FPS</th></tr></thead>
+        <tbody id="bench-body"><tr><td colspan="4" style="color:var(--muted);">Loading...</td></tr></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Night Glare Ablation (-23% Error)</h2>
+      <div style="font-size:0.8rem; margin-bottom:8px;">
+        <div>Baseline (No Glare Suppression): <strong>14.48 km/h MAE</strong></div>
+        <div class="ablation-bar"><div class="ablation-fill" style="width:92%; background:var(--red);"></div></div>
+      </div>
+      <div style="font-size:0.8rem; margin-bottom:8px;">
+        <div>GraminVega-Pro (Specular Clamp + Heteroscedastic Kalman): <strong>11.15 km/h MAE</strong></div>
+        <div class="ablation-bar"><div class="ablation-fill" style="width:68%; background:var(--green);"></div></div>
+      </div>
+      <p style="font-size:0.75rem; color:var(--muted);">
+        Specular clamping removes headlight halo expansion before MOG2/Kalman tracking; 4.5m pole mounting resolves roadside pillar occlusion.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>Deployment Economics (190x Cheaper)</h2>
+      <table>
+        <thead><tr><th>System</th><th>Unit Cost</th><th>Power</th></tr></thead>
+        <tbody>
+          <tr><td><strong>GraminVega Solar Node</strong></td><td style="color:var(--green); font-weight:700;">&#8377;4,200</td><td>10W Solar</td></tr>
+          <tr><td>Conventional Radar Gantry</td><td style="color:var(--red);">&#8377;8,00,000+</td><td>Grid + Fiber</td></tr>
+        </tbody>
+      </table>
+      <p style="font-size:0.75rem; color:var(--muted); margin-top:8px;">
+        Protects 190 rural blackspots for the cost of 1 conventional radar gantry.
+      </p>
+    </div>
+  </div>
+
+  <script>
+    let simData = null;
+    let mode = 'sim';
+    let ssdHistory = [];
+    let sightHistory = [];
+    let cocoModel = null;
+
+    const traffic = [
+      { id: 'LEAD', lane: 0, x: 640, speedScale: 1.0, cls: 'car', color: '#38bdf8' },
+      { id: '2W-1', lane: 0, x: 420, speedScale: 0.55, cls: 'two_wheeler', color: '#a78bfa' },
+      { id: 'HV-2', lane: 1, x: 80, speedScale: -0.62, cls: 'heavy_vehicle', color: '#f59e0b' }
+    ];
+
+    async function updateSim() {
+      const spd = document.getElementById('in-spd').value;
+      const sight = document.getElementById('in-sight').value;
+      const cond = document.getElementById('in-cond').value;
+      const cls = document.getElementById('in-cls').value;
+      document.getElementById('lbl-spd').textContent = spd;
+      document.getElementById('lbl-sight').textContent = sight;
+      document.getElementById('cond-pill').textContent = cond;
+      traffic[0].cls = cls;
+
+      const res = await fetch(`/api/simulate?speed_kmh=${spd}&sight_m=${sight}&condition=${cond}&vehicle_class=${cls}`);
+      simData = await res.json();
+
+      const box = document.getElementById('beacon-box');
+      box.className = 'beacon-box ' + simData.risk_level;
+      document.getElementById('beacon-level').textContent = 'BEACON: ' + simData.risk_level;
+      document.getElementById('beacon-msg').textContent = simData.alert_message;
+
+      document.getElementById('m-safe').textContent = simData.safe_speed_kmh + ' km/h';
+      document.getElementById('m-sight').textContent = simData.effective_sight_m + ' m';
+      document.getElementById('m-risk').textContent = simData.risk_score;
+      document.getElementById('m-ssd').textContent = simData.ssd_m + ' m';
+      document.getElementById('m-ssd95').textContent = simData.ssd95_m + ' m';
+      document.getElementById('m-margin').textContent = simData.safety_margin_m + ' m';
+
+      ssdHistory.push(simData.ssd95_m);
+      sightHistory.push(simData.effective_sight_m);
+      if (ssdHistory.length > 50) { ssdHistory.shift(); sightHistory.shift(); }
+      drawChart();
+
+      const packet = {
+        node_id: "NH55-KM42-SOLAR-01",
+        ts: new Date().toISOString(),
+        weather: simData.condition,
+        vehicle_class: simData.vehicle_class,
+        speed_kmh: simData.speed_kmh,
+        speed_ucb95_kmh: simData.speed_ucb_kmh,
+        ssd95_m: simData.ssd95_m,
+        sight_m: simData.effective_sight_m,
+        risk_score: simData.risk_score,
+        beacon_cmd: simData.risk_level === "CRITICAL" ? "FLASH_RED_LED_12HZ" : (simData.risk_level === "CAUTION" ? "PULSE_AMBER_LED" : "IDLE")
+      };
+      document.getElementById('lora-payload').textContent = JSON.stringify(packet, null, 2);
+    }
+
+    function drawChart() {
+      const c = document.getElementById('chart');
+      const ctx = c.getContext('2d');
+      const W = c.width, H = c.height;
+      ctx.clearRect(0, 0, W, H);
+      if (ssdHistory.length < 2) return;
+
+      const maxVal = Math.max(120, ...ssdHistory, ...sightHistory);
+      const drawLine = (arr, col, dashed) => {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2;
+        ctx.setLineDash(dashed ? [6, 5] : []);
+        ctx.beginPath();
+        arr.forEach((v, i) => {
+          const x = (i / Math.max(1, arr.length - 1)) * (W - 20) + 10;
+          const y = H - 12 - (v / maxVal) * (H - 24);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+      };
+      drawLine(sightHistory, '#f59e0b', true);
+      drawLine(ssdHistory, '#ef4444', false);
+    }
+
+    function animateRadar() {
+      if (mode === 'sim') {
+        const c = document.getElementById('radar');
+        const ctx = c.getContext('2d');
+        const W = c.width, H = c.height;
+        ctx.clearRect(0, 0, W, H);
+
+        ctx.fillStyle = '#151e2e';
+        ctx.fillRect(0, 26, W, H - 52);
+        ctx.strokeStyle = '#f59e0b';
+        ctx.setLineDash([12, 10]);
+        ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.stroke();
+        ctx.setLineDash([]);
+
+        if (simData) {
+          const sightPx = (simData.effective_sight_m / 110.0) * W;
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(sightPx, 14); ctx.lineTo(sightPx, H - 14); ctx.stroke();
+          ctx.fillStyle = '#ef4444';
+          ctx.font = '11px sans-serif';
+          ctx.fillText('Blind Curve Sight (' + simData.effective_sight_m + 'm)', Math.min(W - 180, sightPx + 6), 18);
+
+          traffic.forEach((t, idx) => {
+            const vKmh = simData.speed_kmh * Math.abs(t.speedScale);
+            t.x -= (simData.speed_kmh * t.speedScale / 3.6) * 0.12;
+            if (t.x < 10) t.x = W - 10;
+            if (t.x > W - 10) t.x = 10;
+
+            const y = t.lane === 0 ? H * 0.30 : H * 0.70;
+            const isLead = idx === 0;
+            const col = isLead ? (simData.risk_level === 'CRITICAL' ? '#ef4444' : (simData.risk_level === 'CAUTION' ? '#f59e0b' : '#22c55e')) : t.color;
+
+            if (isLead) {
+              const ssdPx = Math.min(W, (simData.ssd95_m / 110.0) * W);
+              ctx.fillStyle = simData.risk_level === 'CRITICAL' ? 'rgba(239,68,68,0.24)' : 'rgba(56,189,248,0.18)';
+              ctx.fillRect(Math.max(0, t.x - ssdPx), y - 11, ssdPx, 22);
+            }
+            ctx.fillStyle = col;
+            ctx.beginPath(); ctx.arc(t.x, y, isLead ? 9 : 7, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillText(`${t.id} (${vKmh.toFixed(0)} km/h)`, Math.max(8, t.x - 45), y - 14);
+          });
+        }
+      }
+      requestAnimationFrame(animateRadar);
+    }
+
+    function setMode(m) {
+      mode = m;
+      document.getElementById('sim-stage').style.display = m === 'sim' ? 'block' : 'none';
+      document.getElementById('ai-stage').style.display = m === 'sim' ? 'none' : 'block';
+      document.getElementById('btn-sim-mode').classList.toggle('active', m === 'sim');
+      document.getElementById('btn-cam-mode').classList.toggle('active', m === 'webcam');
+      document.getElementById('mode-badge').textContent = m === 'sim' ? 'Physics + Conflict Sim' : 'Browser TF.js COCO-SSD Live';
+    }
+
+    async function loadTfModel() {
+      if (cocoModel) return cocoModel;
+      document.getElementById('mode-badge').textContent = 'Loading TF.js COCO-SSD...';
+      await Promise.all([
+        loadScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js'),
+        loadScript('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js')
+      ]);
+      cocoModel = await cocoSsd.load();
+      document.getElementById('mode-badge').textContent = 'Browser TF.js COCO-SSD Live';
+      return cocoModel;
+    }
+
+    function loadScript(src) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src; s.onload = resolve; s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+
+    async function enableBrowserAI(sourceType, file) {
+      setMode(sourceType);
+      const video = document.getElementById('ai-video');
+      const canvas = document.getElementById('ai-canvas');
+      const ctx = canvas.getContext('2d');
+      await loadTfModel();
+
+      if (sourceType === 'webcam') {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+        video.srcObject = stream;
+      } else if (file) {
+        video.srcObject = null;
+        video.src = URL.createObjectURL(file);
+        video.loop = true;
+      }
+      await video.play();
+
+      async function detectLoop() {
+        if (mode === 'sim') return;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const preds = await cocoModel.detect(video);
+        preds.filter(p => ['car', 'motorcycle', 'bus', 'truck', 'person', 'bicycle'].includes(p.class)).forEach(p => {
+          const sx = canvas.width / Math.max(1, video.videoWidth);
+          const sy = canvas.height / Math.max(1, video.videoHeight);
+          const [x, y, w, h] = [p.bbox[0] * sx, p.bbox[1] * sy, p.bbox[2] * sx, p.bbox[3] * sy];
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+          ctx.strokeRect(x, y, w, h);
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(x, Math.max(0, y - 18), 140, 18);
+          ctx.fillStyle = '#070b12'; ctx.font = 'bold 11px sans-serif';
+          ctx.fillText(`${p.class.toUpperCase()} ${(p.score * 100).toFixed(0)}%`, x + 4, Math.max(12, y - 5));
+        });
+        requestAnimationFrame(detectLoop);
+      }
+      detectLoop();
+    }
+
+    document.getElementById('video-upload').addEventListener('change', (e) => {
+      if (e.target.files[0]) enableBrowserAI('video', e.target.files[0]);
+    });
+
+    async function loadBenchmarks() {
+      const res = await fetch('/api/benchmarks');
+      const data = await res.json();
+      document.getElementById('bench-body').innerHTML = Object.values(data).map(r =>
+        `<tr><td>${r.title}</td><td>${Math.round(r.detection_recall * 100)}%</td><td>${r.speed_mae_kmh} km/h</td><td>${r.avg_fps}</td></tr>`
+      ).join('');
+    }
+
+    ['in-spd', 'in-sight', 'in-cond', 'in-cls'].forEach(id =>
+      document.getElementById(id).addEventListener('input', updateSim)
+    );
+    updateSim();
+    loadBenchmarks();
+    animateRadar();
+  </script>
+</body>
+</html>

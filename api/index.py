@@ -1,0 +1,78 @@
+"""Lightweight Vercel Serverless FastAPI for GraminVega IRC:73 SSD95 & Benchmarks."""
+
+import json
+from pathlib import Path
+from fastapi import FastAPI, Query
+from fastapi.responses import HTMLResponse, JSONResponse
+
+from src.physics import RoadConditions, assess_vehicle_risk
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+app = FastAPI(title="GraminVega Vercel API", version="1.0.0")
+
+CONDITION_PRESETS = {
+    "CLEAR_DAY": {"friction": 0.35, "reaction_s": 2.5, "sight_scale": 1.0},
+    "NIGHT_GLARE": {"friction": 0.32, "reaction_s": 3.0, "sight_scale": 0.72},
+    "FOG_RAIN": {"friction": 0.25, "reaction_s": 2.8, "sight_scale": 0.65},
+}
+
+
+@app.get("/", response_class=HTMLResponse)
+def index() -> str:
+    return (Path(__file__).resolve().parent / "ui.html").read_text(encoding="utf-8")
+
+
+@app.get("/api/health")
+def health() -> JSONResponse:
+    return JSONResponse({"status": "ok", "service": "graminvega-vercel"})
+
+
+@app.get("/api/benchmarks")
+def get_benchmarks() -> JSONResponse:
+    bench_path = ROOT_DIR / "data" / "benchmark_results.json"
+    if bench_path.exists():
+        return JSONResponse(json.loads(bench_path.read_text(encoding="utf-8")))
+    return JSONResponse({})
+
+
+@app.get("/api/simulate")
+def simulate_risk(
+    speed_kmh: float = Query(88.0, ge=5.0, le=180.0),
+    sight_m: float = Query(65.0, ge=15.0, le=150.0),
+    condition: str = Query("CLEAR_DAY"),
+    vehicle_class: str = Query("car"),
+    speed_std_kmh: float = Query(11.0, ge=0.0, le=25.0),
+) -> JSONResponse:
+    preset = CONDITION_PRESETS.get(condition, CONDITION_PRESETS["CLEAR_DAY"])
+    eff_sight = round(sight_m * preset["sight_scale"], 1)
+    cond = RoadConditions(
+        available_sight_m=eff_sight,
+        friction=preset["friction"],
+        grade=-0.02,
+        reaction_time_s=preset["reaction_s"],
+    )
+    risk = assess_vehicle_risk(
+        speed_kmh=speed_kmh,
+        distance_to_hazard_m=eff_sight * 0.7,
+        cond=cond,
+        speed_std_kmh=speed_std_kmh,
+        vehicle_class=vehicle_class,
+    )
+    return JSONResponse(
+        {
+            "condition": condition,
+            "effective_sight_m": eff_sight,
+            "friction": preset["friction"],
+            "speed_kmh": risk.speed_kmh,
+            "speed_std_kmh": risk.speed_std_kmh,
+            "speed_ucb_kmh": risk.speed_ucb_kmh,
+            "vehicle_class": risk.vehicle_class,
+            "ssd_m": risk.stopping_distance_m,
+            "ssd95_m": risk.stopping_distance_95_m,
+            "safe_speed_kmh": risk.safe_speed_kmh,
+            "safety_margin_m": risk.safety_margin_m,
+            "risk_score": risk.risk_score,
+            "risk_level": risk.risk_level,
+            "alert_message": risk.alert_message,
+        }
+    )

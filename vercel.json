@@ -1,0 +1,17 @@
+{
+  "services": {
+    "graminvega-road-safety": {
+      "root": ".",
+      "entrypoint": "api/index.py"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": {
+        "type": "service",
+        "service": "graminvega-road-safety"
+      }
+    }
+  ]
+}

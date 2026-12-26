@@ -4,3 +4,5 @@ __pycache__/
 data/uploads/
 GraminVega_PoC.zip
 submission_package/
+
+.vercel
