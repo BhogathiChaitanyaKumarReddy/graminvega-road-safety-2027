@@ -22,11 +22,13 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
+      background: radial-gradient(circle at top right, #0f172a 0%, #070b12 55%);
       color: var(--text);
       line-height: 1.45;
       padding: 16px 22px;
+      font-variant-numeric: tabular-nums;
     }
+    .leaflet-tile-pane { filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%); }
     header {
       display: flex;
       justify-content: space-between;
@@ -196,7 +198,11 @@
       <div class="beacon-box" id="beacon-box">
         <div class="beacon-title" id="beacon-level">BEACON: MONITORING</div>
         <div id="beacon-msg" style="font-size:0.84rem;">Starting real-time vehicle detection...</div>
-        <div class="ablation-bar" style="margin-top:8px;"><div class="ablation-fill" id="risk-bar" style="width:15%; background:var(--green); transition:width 0.25s;"></div></div>
+        <div style="display:flex; justify-content:space-between; font-size:0.72rem; color:var(--muted); margin-top:8px;">
+          <span>Collision Risk Index</span>
+          <span id="risk-pct">0%</span>
+        </div>
+        <div class="ablation-bar" style="margin-top:4px;"><div class="ablation-fill" id="risk-bar" style="width:15%; background:var(--green); transition:width 0.25s;"></div></div>
       </div>
 
       <div class="metrics-row">
@@ -348,8 +354,10 @@
       box.className = 'beacon-box ' + d.risk_level;
       document.getElementById('beacon-level').textContent = 'BEACON: ' + d.risk_level;
       document.getElementById('beacon-msg').textContent = d.alert_message;
+      const rPct = Math.max(5, Math.round(d.risk_score * 100));
       const rBar = document.getElementById('risk-bar');
-      rBar.style.width = Math.max(8, Math.round(d.risk_score * 100)) + '%';
+      document.getElementById('risk-pct').textContent = rPct + '%';
+      rBar.style.width = rPct + '%';
       rBar.style.background = d.risk_level === 'CRITICAL' ? 'var(--red)' : (d.risk_level === 'CAUTION' ? 'var(--amber)' : 'var(--green)');
       if (d.risk_level === 'CRITICAL') {
         playBeaconBeep();
@@ -387,13 +395,40 @@
       const W = c.width, H = c.height;
       ctx.clearRect(0, 0, W, H);
       if (ssdHistory.length < 2) return;
-      const maxVal = Math.max(120, ...ssdHistory, ...sightHistory);
+      const maxVal = Math.max(150, ...ssdHistory, ...sightHistory);
+
+      // Horizontal reference gridlines
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+      ctx.fillStyle = '#64748b';
+      ctx.font = '10px sans-serif';
+      [0, 50, 100, 150].forEach(val => {
+        if (val > maxVal) return;
+        const y = H - 12 - (val / maxVal) * (H - 24);
+        ctx.beginPath(); ctx.moveTo(32, y); ctx.lineTo(W - 8, y); ctx.stroke();
+        ctx.fillText(val + 'm', 4, y + 3);
+      });
+
+      const toX = i => (i / Math.max(1, ssdHistory.length - 1)) * (W - 44) + 34;
+      const toY = v => H - 12 - (v / maxVal) * (H - 24);
+
+      // Shaded red deficit zone where SSD95 > sight distance
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.16)';
+      ctx.beginPath();
+      ssdHistory.forEach((v, i) => {
+        const x = toX(i), y = toY(v);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      for (let i = sightHistory.length - 1; i >= 0; i--) {
+        ctx.lineTo(toX(i), toY(sightHistory[i]));
+      }
+      ctx.closePath();
+      ctx.fill();
+
       const drawLine = (arr, col, dashed) => {
         ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash(dashed ? [5, 4] : []);
         ctx.beginPath();
         arr.forEach((v, i) => {
-          const x = (i / Math.max(1, arr.length - 1)) * (W - 16) + 8;
-          const y = H - 10 - (v / maxVal) * (H - 20);
+          const x = toX(i), y = toY(v);
           if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
         });
         ctx.stroke(); ctx.setLineDash([]);
