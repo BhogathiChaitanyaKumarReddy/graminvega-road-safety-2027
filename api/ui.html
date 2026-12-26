@@ -163,10 +163,10 @@
       <div class="controls">
         <div class="ctrl">
           <label>Odisha / Rural Highway Blackspot Corridor</label>
-          <select id="in-site" onchange="updatePhysics()">
-            <option value="65">NH-55 KM 42 Blind Curve (Sight: 65m)</option>
-            <option value="45">Dhenkanal Ghat Curve KM 18 (Sight: 45m)</option>
-            <option value="55">Angul Market Crossing KM 67 (Sight: 55m)</option>
+          <select id="in-site" onchange="onCorridorChange()">
+            <option value="65" data-video="/real_highway.mp4">NH-55 KM 42 Blind Curve (Sight: 65m)</option>
+            <option value="45" data-video="/ghat_curve.mp4">Dhenkanal Ghat Curve KM 18 (Sight: 45m)</option>
+            <option value="55" data-video="/market_crossing.mp4">Angul Market Crossing KM 67 (Sight: 55m)</option>
           </select>
         </div>
         <div class="ctrl">
@@ -580,13 +580,29 @@
       requestAnimationFrame(runFrameLoop);
     }
 
+    async function onCorridorChange() {
+      const sel = document.getElementById('in-site');
+      const opt = sel.options[sel.selectedIndex];
+      const vidSrc = opt.getAttribute('data-video') || '/real_highway.mp4';
+      const video = document.getElementById('ai-video');
+      if (video && !video.src.endsWith(vidSrc)) {
+        tracks = [];
+        video.srcObject = null;
+        video.src = vidSrc;
+        try { await video.play(); } catch (e) {}
+      }
+      updatePhysics();
+    }
+
     async function startHighwayVideo() {
       document.getElementById('btn-highway').classList.add('active');
       document.getElementById('btn-webcam').classList.remove('active');
+      const sel = document.getElementById('in-site');
+      const vidSrc = sel.options[sel.selectedIndex].getAttribute('data-video') || '/real_highway.mp4';
       const video = document.getElementById('ai-video');
       video.srcObject = null;
       video.muted = true;
-      video.src = '/real_highway.mp4';
+      video.src = vidSrc;
       try { await video.play(); } catch (e) {}
       await ensureModel();
     }

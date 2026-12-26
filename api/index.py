@@ -31,6 +31,24 @@ def real_highway_video() -> FileResponse:
     )
 
 
+@app.api_route("/ghat_curve.mp4", methods=["GET", "HEAD"])
+def ghat_curve_video() -> FileResponse:
+    return FileResponse(
+        Path(__file__).resolve().parent / "ghat_curve.mp4",
+        media_type="video/mp4",
+        headers={"Accept-Ranges": "bytes", "Cache-Control": "public, max-age=86400"},
+    )
+
+
+@app.api_route("/market_crossing.mp4", methods=["GET", "HEAD"])
+def market_crossing_video() -> FileResponse:
+    return FileResponse(
+        Path(__file__).resolve().parent / "market_crossing.mp4",
+        media_type="video/mp4",
+        headers={"Accept-Ranges": "bytes", "Cache-Control": "public, max-age=86400"},
+    )
+
+
 @app.get("/api/health")
 def health() -> JSONResponse:
     return JSONResponse({"status": "ok", "service": "graminvega-vercel"})
