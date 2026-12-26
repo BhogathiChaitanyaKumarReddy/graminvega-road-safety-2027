@@ -390,6 +390,7 @@
       const rad = opt.getAttribute('data-rad') || '90';
       const cond = document.getElementById('in-cond').value;
       const res = await fetch(`/api/simulate?speed_kmh=${Math.max(25, peakSpeed)}&sight_m=${sight}&radius_m=${rad}&condition=${cond}&vehicle_class=${peakClass}`);
+      if (!res.ok) return;
       const d = await res.json();
 
       const box = document.getElementById('beacon-box');

@@ -77,7 +77,7 @@ def simulate_risk(
     condition: str = Query("CLEAR_DAY"),
     vehicle_class: str = Query("car"),
     speed_std_kmh: float = Query(11.0, ge=0.0, le=25.0),
-    radius_m: float = Query(90.0, ge=15.0, le=500.0),
+    radius_m: float = Query(90.0, ge=15.0, le=5000.0),
     vru_present: bool = Query(False),
 ) -> JSONResponse:
     preset = CONDITION_PRESETS.get(condition, CONDITION_PRESETS["CLEAR_DAY"])
