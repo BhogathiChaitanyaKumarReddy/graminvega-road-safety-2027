@@ -66,7 +66,7 @@ Open **http://127.0.0.1:8000** in your browser. Use the scenario buttons to swit
 ## 5. Data or Components
 
 ### Software & Test Data (Full Credits)
-- **`real_highway.mp4`:** Real highway CCTV sample from Intel IoT DevKit (`car-detection.mp4`, open-source sample video).
+- **`real_highway.mp4`:** Dense multi-lane highway traffic sample (`vehicles.mp4` from Roboflow Supervision open-source video assets, downscaled to 960×540).
 - **`src/video_gen.py`:** Generates 4 physics-calibrated 640×360 @ 25 FPS rural highway test videos (`data/scenarios/*.mp4`) with exact ground-truth speeds (`data/scenarios/ground_truth.json`).
 - **Models & Libraries Credited:** Ultralytics `YOLOv8n` (`yolov8n.pt`, COCO pretrained), TensorFlow.js `@tensorflow-models/coco-ssd` (browser-side inference), OpenCV (`opencv-python`), NumPy, SciPy, FastAPI, Uvicorn, PyYAML, ReportLab, python-pptx, pytest.
 - **Engineering Standards & Data:** IRC:73-1980 / IRC:SP:84 Stopping Sight Distance equations; MoRTH 2024 crash statistics cited in the challenge brief.
