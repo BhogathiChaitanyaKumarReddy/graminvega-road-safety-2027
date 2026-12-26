@@ -152,6 +152,7 @@
           <input type="file" id="video-upload" accept="video/*" style="display:none" />
         </label>
         <button id="btn-audio" onclick="toggleAudio()">Audible Beacon: OFF</button>
+        <button id="btn-roi" onclick="toggleROI()">Show 4-Pt Calibration ROI</button>
       </div>
 
       <video id="ai-video" playsinline muted loop autoplay crossorigin="anonymous" style="position:fixed; left:-9999px; width:320px; height:180px; opacity:0.01; pointer-events:none;"></video>
@@ -202,7 +203,10 @@
       <h2 style="margin-top:8px;">Time-Series SSD<sub>95</sub> (Red) vs. Sight Limit (Amber)</h2>
       <canvas id="chart" width="460" height="90" style="width:100%; background:#06090f; border:1px solid var(--border); border-radius:8px;"></canvas>
 
-      <h2 style="margin-top:10px;">Live Incident Capture Log (Auto-Triggered on CRITICAL)</h2>
+      <h2 style="margin-top:10px;">
+        <span>Live Incident Capture Log (Auto-Triggered on CRITICAL)</span>
+        <button onclick="exportAuditCSV()" style="padding:3px 8px; font-size:0.7rem;">Export CSV</button>
+      </h2>
       <table>
         <thead><tr><th>Snap</th><th>Time</th><th>Vehicle</th><th>Speed</th><th>SSD<sub>95</sub></th></tr></thead>
         <tbody id="incident-body"><tr><td colspan="5" style="color:var(--muted);">Monitoring for SSD<sub>95</sub> violations...</td></tr></tbody>
@@ -414,8 +418,26 @@
     let isDetecting = false;
     let lastInferenceMs = 0;
     let audioEnabled = false;
+    let showROI = true;
     let lastSnapTime = 0;
     let incidents = [];
+
+    function toggleROI() {
+      showROI = !showROI;
+      const b = document.getElementById('btn-roi');
+      b.textContent = showROI ? 'Hide 4-Pt Calibration ROI' : 'Show 4-Pt Calibration ROI';
+      b.classList.toggle('active', showROI);
+    }
+
+    function exportAuditCSV() {
+      const header = 'timestamp,vehicle_class,speed_kmh,ssd95_m\n';
+      const rows = incidents.map(i => `${i.time},${i.cls},${i.spd},${i.ssd95}`).join('\n');
+      const blob = new Blob([header + rows], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'graminvega_incident_audit.csv';
+      a.click();
+    }
 
     function toggleAudio() {
       audioEnabled = !audioEnabled;
@@ -487,6 +509,18 @@
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
         applyLiveWeatherFX(ctx, canvas.width, canvas.height);
 
+        if (showROI) {
+          const W = canvas.width, H = canvas.height;
+          const pts = [[0.34*W, 0.35*H], [0.66*W, 0.35*H], [0.94*W, 0.94*H], [0.06*W, 0.94*H]];
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          pts.forEach((p, i) => i === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+          ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
+          pts.forEach(p => { ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(p[0], p[1], 4, 0, Math.PI * 2); ctx.fill(); });
+        }
+
         // Run non-blocking TF.js detection without stalling 60fps video playback
         if (cocoModel && !isDetecting) {
           isDetecting = true;
@@ -495,7 +529,10 @@
             const now = performance.now();
             lastInferenceMs = Math.round(now - t0);
             const active = associateAndEstimateSpeed(preds, video.videoWidth, video.videoHeight, now);
-            document.getElementById('det-count').textContent = `${active.length} vehicles | ${lastInferenceMs}ms AI`;
+            const counts = { two_wheeler: 0, car: 0, heavy_vehicle: 0 };
+            active.forEach(t => { counts[t.vClass] = (counts[t.vClass] || 0) + 1; });
+            document.getElementById('det-count').textContent =
+              `${active.length} tracked (2W:${counts.two_wheeler} CAR:${counts.car} HV:${counts.heavy_vehicle}) | ${lastInferenceMs}ms AI`;
             let maxSpd = 0, maxCls = 'car';
             active.forEach(t => {
               if (t.speedKmh > maxSpd) { maxSpd = t.speedKmh; maxCls = t.vClass; }
