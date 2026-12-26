@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GraminVega-Pro &mdash; Real-Time Edge-AI Blind-Curve &amp; Speed Warning ITS</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     :root {
       --bg: #070b12;
@@ -162,11 +164,11 @@
 
       <div class="controls">
         <div class="ctrl">
-          <label>Odisha / Rural Highway Blackspot Corridor</label>
+          <label>Odisha / Rural Highway Blackspot Corridor (Exact GPS + Benchmark Feed)</label>
           <select id="in-site" onchange="onCorridorChange()">
-            <option value="65" data-video="/real_highway.mp4">NH-55 KM 42 Blind Curve (Sight: 65m)</option>
-            <option value="45" data-video="/ghat_curve.mp4">Dhenkanal Ghat Curve KM 18 (Sight: 45m)</option>
-            <option value="55" data-video="/market_crossing.mp4">Angul Market Crossing KM 67 (Sight: 55m)</option>
+            <option value="65" data-video="/real_highway.mp4" data-lat="20.6928" data-lon="85.4421" data-rad="110" data-name="NH-55 KM 42 Blind Curve (Odisha)">NH-55 KM 42 Blind Curve (20.6928°N, 85.4421°E | Sight 65m)</option>
+            <option value="45" data-video="/ghat_curve.mp4" data-lat="20.6584" data-lon="85.5965" data-rad="65" data-name="Dhenkanal Ghat Curve KM 18 (Odisha)">Dhenkanal Ghat Curve KM 18 (20.6584°N, 85.5965°E | Sight 45m)</option>
+            <option value="55" data-video="/market_crossing.mp4" data-lat="20.8409" data-lon="85.1016" data-rad="140" data-name="Angul Market Crossing KM 67 (Odisha)">Angul Market Crossing KM 67 (20.8409°N, 85.1016°E | Sight 55m)</option>
           </select>
         </div>
         <div class="ctrl">
@@ -181,6 +183,12 @@
 
       <h2 style="margin-top:12px;">Live Bird's-Eye Homography Radar (Synced to AI Detections)</h2>
       <canvas id="radar" width="680" height="115" style="width:100%; background:#06090f; border:1px solid var(--border); border-radius:8px;"></canvas>
+
+      <h2 style="margin-top:12px;">
+        <span>Exact Corridor Location (OpenStreetMap GIS)</span>
+        <span style="font-size:0.72rem; color:var(--muted);" id="gps-label">20.6928°N, 85.4421°E &bull; Demo Benchmark Feed</span>
+      </h2>
+      <div id="corridor-map" style="width:100%; height:170px; border-radius:8px; border:1px solid var(--border);"></div>
     </div>
 
     <div class="card">
@@ -328,9 +336,12 @@
     }
 
     async function updatePhysics() {
-      const sight = document.getElementById('in-site').value;
+      const sel = document.getElementById('in-site');
+      const opt = sel.options[sel.selectedIndex];
+      const sight = opt.value;
+      const rad = opt.getAttribute('data-rad') || '90';
       const cond = document.getElementById('in-cond').value;
-      const res = await fetch(`/api/simulate?speed_kmh=${Math.max(25, peakSpeed)}&sight_m=${sight}&condition=${cond}&vehicle_class=${peakClass}`);
+      const res = await fetch(`/api/simulate?speed_kmh=${Math.max(25, peakSpeed)}&sight_m=${sight}&radius_m=${rad}&condition=${cond}&vehicle_class=${peakClass}`);
       const d = await res.json();
 
       const box = document.getElementById('beacon-box');
@@ -580,10 +591,34 @@
       requestAnimationFrame(runFrameLoop);
     }
 
+    let mapObj = null, mapMarker = null, mapCircle = null;
+
+    function updateCorridorMap(lat, lon, sightM, name) {
+      document.getElementById('gps-label').textContent = `${lat.toFixed(4)}°N, ${lon.toFixed(4)}°E • Sight ${sightM}m (Demo Benchmark Feed)`;
+      if (typeof L === 'undefined') return;
+      if (!mapObj) {
+        mapObj = L.map('corridor-map', { zoomControl: true }).setView([lat, lon], 15);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap'
+        }).addTo(mapObj);
+        mapMarker = L.circleMarker([lat, lon], { radius: 7, color: '#ef4444', fillColor: '#ef4444', fillOpacity: 0.9 }).addTo(mapObj);
+        mapCircle = L.circle([lat, lon], { radius: Number(sightM), color: '#38bdf8', fillOpacity: 0.12 }).addTo(mapObj);
+      } else {
+        mapObj.setView([lat, lon], 15);
+        mapMarker.setLatLng([lat, lon]);
+        mapCircle.setLatLng([lat, lon]).setRadius(Number(sightM));
+      }
+      mapMarker.bindPopup(`<b>${name}</b><br/>Sight: ${sightM}m`).openPopup();
+    }
+
     async function onCorridorChange() {
       const sel = document.getElementById('in-site');
       const opt = sel.options[sel.selectedIndex];
       const vidSrc = opt.getAttribute('data-video') || '/real_highway.mp4';
+      const lat = parseFloat(opt.getAttribute('data-lat') || '20.6928');
+      const lon = parseFloat(opt.getAttribute('data-lon') || '85.4421');
+      const name = opt.getAttribute('data-name') || 'NH-55 KM 42';
+      updateCorridorMap(lat, lon, opt.value, name);
       const video = document.getElementById('ai-video');
       if (video && !video.src.endsWith(vidSrc)) {
         tracks = [];
@@ -638,7 +673,7 @@
     }
 
     loadBenchmarks();
-    updatePhysics();
+    onCorridorChange();
     startHighwayVideo();
     requestAnimationFrame(runFrameLoop);
   </script>
