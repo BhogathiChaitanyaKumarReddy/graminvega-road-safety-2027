@@ -49,6 +49,24 @@ def market_crossing_video() -> FileResponse:
     )
 
 
+@app.api_route("/nh655_dhenkanal.mp4", methods=["GET", "HEAD"])
+def nh655_dhenkanal_video() -> FileResponse:
+    return FileResponse(
+        Path(__file__).resolve().parent / "nh655_dhenkanal.mp4",
+        media_type="video/mp4",
+        headers={"Accept-Ranges": "bytes", "Cache-Control": "public, max-age=86400"},
+    )
+
+
+@app.api_route("/nh655_cuttack.mp4", methods=["GET", "HEAD"])
+def nh655_cuttack_video() -> FileResponse:
+    return FileResponse(
+        Path(__file__).resolve().parent / "nh655_cuttack.mp4",
+        media_type="video/mp4",
+        headers={"Accept-Ranges": "bytes", "Cache-Control": "public, max-age=86400"},
+    )
+
+
 @app.get("/api/health")
 def health() -> JSONResponse:
     return JSONResponse({"status": "ok", "service": "graminvega-vercel"})
