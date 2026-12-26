@@ -210,7 +210,7 @@
         <button onclick="exportAuditCSV()" style="padding:3px 8px; font-size:0.7rem;">Export CSV</button>
       </h2>
       <table>
-        <thead><tr><th>Snap</th><th>Time</th><th>Vehicle</th><th>Speed</th><th>SSD<sub>95</sub></th></tr></thead>
+        <thead><tr><th>Snap</th><th>Time</th><th>Car No / ID</th><th>Speed</th><th>SSD<sub>95</sub></th></tr></thead>
         <tbody id="incident-body"><tr><td colspan="5" style="color:var(--muted);">Monitoring for SSD<sub>95</sub> violations...</td></tr></tbody>
       </table>
 
@@ -432,8 +432,8 @@
     }
 
     function exportAuditCSV() {
-      const header = 'timestamp,vehicle_class,speed_kmh,ssd95_m\n';
-      const rows = incidents.map(i => `${i.time},${i.cls},${i.spd},${i.ssd95}`).join('\n');
+      const header = 'timestamp,car_no,vehicle_class,speed_kmh,ssd95_m\n';
+      const rows = incidents.map(i => `${i.time},${i.carNo},${i.cls},${i.spd},${i.ssd95}`).join('\n');
       const blob = new Blob([header + rows], { type: 'text/csv' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -488,20 +488,29 @@
       const now = performance.now();
       if (now - lastSnapTime < 4000 || tracks.length === 0 || video.readyState < 2) return;
       lastSnapTime = now;
+      const peakTrk = tracks.reduce((best, cur) => (cur.speedKmh > best.speedKmh ? cur : best), tracks[0]);
+      const [bx, by, bw, bh] = peakTrk.bbox;
+      const pad = 16;
+      const sx = Math.max(0, bx - pad);
+      const sy = Math.max(0, by - pad);
+      const sw = Math.min(video.videoWidth - sx, bw + pad * 2);
+      const sh = Math.min(video.videoHeight - sy, bh + pad * 2);
       const off = document.createElement('canvas');
       off.width = 160; off.height = 90;
-      off.getContext('2d').drawImage(video, 0, 0, 160, 90);
-      const thumb = off.toDataURL('image/jpeg', 0.65);
+      off.getContext('2d').drawImage(video, sx, sy, Math.max(1, sw), Math.max(1, sh), 0, 0, 160, 90);
+      const thumb = off.toDataURL('image/jpeg', 0.7);
+      const carNo = `VEH-#${peakTrk.id}`;
       incidents.unshift({
         thumb,
         time: new Date().toLocaleTimeString(),
+        carNo,
         cls: d.vehicle_class.toUpperCase(),
         spd: d.speed_kmh,
         ssd95: d.ssd95_m
       });
       incidents = incidents.slice(0, 3);
       document.getElementById('incident-body').innerHTML = incidents.map(ev =>
-        `<tr><td><img src="${ev.thumb}" style="width:48px;height:26px;object-fit:cover;border-radius:4px;"/></td><td>${ev.time}</td><td>${ev.cls}</td><td style="color:var(--red);font-weight:700;">${ev.spd} km/h</td><td>${ev.ssd95}m</td></tr>`
+        `<tr><td><img src="${ev.thumb}" style="width:48px;height:26px;object-fit:cover;border-radius:4px;"/></td><td>${ev.time}</td><td><strong>${ev.carNo}</strong> (${ev.cls})</td><td style="color:var(--red);font-weight:700;">${ev.spd} km/h</td><td>${ev.ssd95}m</td></tr>`
       ).join('');
     }
 
