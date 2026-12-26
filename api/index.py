@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi import FastAPI, Query
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
-from src.physics import RoadConditions, assess_vehicle_risk
+from src.physics import RoadConditions, assess_vehicle_risk, curve_safe_speed_lateral_kmh
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 app = FastAPI(title="GraminVega Vercel API", version="1.0.0")
@@ -51,6 +51,8 @@ def simulate_risk(
     condition: str = Query("CLEAR_DAY"),
     vehicle_class: str = Query("car"),
     speed_std_kmh: float = Query(11.0, ge=0.0, le=25.0),
+    radius_m: float = Query(90.0, ge=15.0, le=500.0),
+    vru_present: bool = Query(False),
 ) -> JSONResponse:
     preset = CONDITION_PRESETS.get(condition, CONDITION_PRESETS["CLEAR_DAY"])
     eff_sight = round(sight_m * preset["sight_scale"], 1)
@@ -66,7 +68,9 @@ def simulate_risk(
         cond=cond,
         speed_std_kmh=speed_std_kmh,
         vehicle_class=vehicle_class,
+        vru_present=vru_present,
     )
+    lat_safe = curve_safe_speed_lateral_kmh(radius_m=radius_m)
     return JSONResponse(
         {
             "condition": condition,
@@ -78,7 +82,8 @@ def simulate_risk(
             "vehicle_class": risk.vehicle_class,
             "ssd_m": risk.stopping_distance_m,
             "ssd95_m": risk.stopping_distance_95_m,
-            "safe_speed_kmh": risk.safe_speed_kmh,
+            "safe_speed_kmh": min(risk.safe_speed_kmh, lat_safe),
+            "lateral_safe_speed_kmh": lat_safe,
             "safety_margin_m": risk.safety_margin_m,
             "risk_score": risk.risk_score,
             "risk_level": risk.risk_level,

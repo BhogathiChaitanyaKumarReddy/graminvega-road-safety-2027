@@ -12,7 +12,7 @@ from fastapi import FastAPI, File, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
 from src.beacon_hw import HardwareBeaconBridge
-from src.physics import RoadConditions, assess_vehicle_risk, safe_speed_for_sight_kmh
+from src.physics import RoadConditions, assess_vehicle_risk, detect_crash_event, safe_speed_for_sight_kmh
 from src.tracker import MonocularSpeedTracker
 from src.video_gen import SCENARIO_SPECS, generate_all_scenarios
 from src.weather import estimate_weather
@@ -36,6 +36,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="GraminVega Edge-AI Road Safety", version="1.0.0", lifespan=lifespan)
 BEACON_HW = HardwareBeaconBridge()
+PREV_SPEEDS: Dict[int, tuple[float, float]] = {}
 
 # Shared runtime telemetry state
 STATE: Dict = {
@@ -157,6 +158,14 @@ def _annotate_frame(frame: np.ndarray, tracker: MonocularSpeedTracker, cfg: dict
             speed_std_kmh=trk.speed_std_kmh,
             vehicle_class=trk.vehicle_class,
         )
+        now_t = time.monotonic()
+        if trk.track_id in PREV_SPEEDS:
+            p_spd, p_t = PREV_SPEEDS[trk.track_id]
+            crash = detect_crash_event(p_spd, risk.speed_kmh, now_t - p_t, trk.pos_m, trk.vehicle_class)
+            if crash is not None:
+                STATE["events"].insert(0, {"time": time.strftime("%H:%M:%S"), "track_id": trk.track_id, **crash})
+                STATE["events"] = STATE["events"][:12]
+        PREV_SPEEDS[trk.track_id] = (risk.speed_kmh, now_t)
         live_tracks.append(
             {
                 "id": trk.track_id,
