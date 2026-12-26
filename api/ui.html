@@ -155,8 +155,10 @@
         <button id="btn-roi" onclick="toggleROI()">Show 4-Pt Calibration ROI</button>
       </div>
 
-      <video id="ai-video" playsinline muted loop autoplay crossorigin="anonymous" style="position:fixed; left:-9999px; width:320px; height:180px; opacity:0.01; pointer-events:none;"></video>
-      <canvas id="ai-canvas" width="680" height="340" style="width:100%; background:#06090f; border:1px solid var(--border); border-radius:8px;"></canvas>
+      <div style="position:relative; width:100%; border-radius:8px; overflow:hidden; border:1px solid var(--border); background:#06090f;">
+        <video id="ai-video" playsinline muted loop autoplay controls preload="auto" crossorigin="anonymous" style="width:100%; display:block; max-height:360px; object-fit:cover;"></video>
+        <canvas id="ai-canvas" width="680" height="360" style="position:absolute; inset:0; width:100%; height:100%; pointer-events:none;"></canvas>
+      </div>
 
       <div class="controls">
         <div class="ctrl">
@@ -340,7 +342,7 @@
       rBar.style.background = d.risk_level === 'CRITICAL' ? 'var(--red)' : (d.risk_level === 'CAUTION' ? 'var(--amber)' : 'var(--green)');
       if (d.risk_level === 'CRITICAL') {
         playBeaconBeep();
-        captureIncident(document.getElementById('ai-canvas'), d);
+        captureIncident(document.getElementById('ai-video'), d);
       }
 
       document.getElementById('m-safe').textContent = d.safe_speed_kmh + ' km/h';
@@ -482,11 +484,14 @@
       }
     }
 
-    function captureIncident(canvas, d) {
+    function captureIncident(video, d) {
       const now = performance.now();
-      if (now - lastSnapTime < 3500 || tracks.length === 0) return;
+      if (now - lastSnapTime < 4000 || tracks.length === 0 || video.readyState < 2) return;
       lastSnapTime = now;
-      const thumb = canvas.toDataURL('image/jpeg', 0.6);
+      const off = document.createElement('canvas');
+      off.width = 160; off.height = 90;
+      off.getContext('2d').drawImage(video, 0, 0, 160, 90);
+      const thumb = off.toDataURL('image/jpeg', 0.65);
       incidents.unshift({
         thumb,
         time: new Date().toLocaleTimeString(),
@@ -500,16 +505,15 @@
       ).join('');
     }
 
+    let lastDetectAt = 0;
+
     function runFrameLoop() {
       const video = document.getElementById('ai-video');
       const canvas = document.getElementById('ai-canvas');
       const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      if (video.readyState >= 2 && video.paused) {
-        video.play().catch(() => {});
-      }
       if (video.readyState >= 2) {
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
         applyLiveWeatherFX(ctx, canvas.width, canvas.height);
 
         if (showROI) {
@@ -524,11 +528,12 @@
           pts.forEach(p => { ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(p[0], p[1], 4, 0, Math.PI * 2); ctx.fill(); });
         }
 
-        // Run non-blocking TF.js detection without stalling 60fps video playback
-        if (cocoModel && !isDetecting) {
+        const nowMs = performance.now();
+        if (cocoModel && !isDetecting && (nowMs - lastDetectAt > 180)) {
           isDetecting = true;
-          const t0 = performance.now();
-          cocoModel.detect(video, 20, 0.25).then(preds => {
+          lastDetectAt = nowMs;
+          const t0 = nowMs;
+          cocoModel.detect(video, 15, 0.28).then(preds => {
             const now = performance.now();
             lastInferenceMs = Math.round(now - t0);
             const active = associateAndEstimateSpeed(preds, video.videoWidth, video.videoHeight, now);
@@ -541,14 +546,13 @@
               if (t.speedKmh > maxSpd) { maxSpd = t.speedKmh; maxCls = t.vClass; }
             });
             if (maxSpd > 0) { peakSpeed = maxSpd; peakClass = maxCls; }
-            if (now - lastSimTime > 650) {
+            if (now - lastSimTime > 700) {
               lastSimTime = now;
               updatePhysics();
             }
           }).catch(() => {}).finally(() => { isDetecting = false; });
         }
 
-        // Draw latest tracked bounding boxes smoothly every frame
         const sx = canvas.width / Math.max(1, video.videoWidth);
         const sy = canvas.height / Math.max(1, video.videoHeight);
         tracks.forEach(t => {
@@ -560,12 +564,6 @@
           ctx.fillStyle = '#ffffff'; ctx.font = 'bold 11px sans-serif';
           ctx.fillText(`#${t.id} ${t.label.toUpperCase()} | ${t.speedKmh} km/h`, x + 4, Math.max(12, y - 5));
         });
-      } else {
-        ctx.fillStyle = '#0c121c';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#94a3b8';
-        ctx.font = '14px sans-serif';
-        ctx.fillText('Loading highway video & TensorFlow.js AI model...', 24, canvas.height / 2);
       }
       requestAnimationFrame(runFrameLoop);
     }
