@@ -151,6 +151,7 @@
           Upload Traffic MP4
           <input type="file" id="video-upload" accept="video/*" style="display:none" />
         </label>
+        <button id="btn-audio" onclick="toggleAudio()">Audible Beacon: OFF</button>
       </div>
 
       <video id="ai-video" playsinline muted loop autoplay crossorigin="anonymous" style="position:fixed; left:-9999px; width:320px; height:180px; opacity:0.01; pointer-events:none;"></video>
@@ -184,6 +185,7 @@
       <div class="beacon-box" id="beacon-box">
         <div class="beacon-title" id="beacon-level">BEACON: MONITORING</div>
         <div id="beacon-msg" style="font-size:0.84rem;">Starting real-time vehicle detection...</div>
+        <div class="ablation-bar" style="margin-top:8px;"><div class="ablation-fill" id="risk-bar" style="width:15%; background:var(--green); transition:width 0.25s;"></div></div>
       </div>
 
       <div class="metrics-row">
@@ -199,6 +201,12 @@
 
       <h2 style="margin-top:8px;">Time-Series SSD<sub>95</sub> (Red) vs. Sight Limit (Amber)</h2>
       <canvas id="chart" width="460" height="90" style="width:100%; background:#06090f; border:1px solid var(--border); border-radius:8px;"></canvas>
+
+      <h2 style="margin-top:10px;">Live Incident Capture Log (Auto-Triggered on CRITICAL)</h2>
+      <table>
+        <thead><tr><th>Snap</th><th>Time</th><th>Vehicle</th><th>Speed</th><th>SSD<sub>95</sub></th></tr></thead>
+        <tbody id="incident-body"><tr><td colspan="5" style="color:var(--muted);">Monitoring for SSD<sub>95</sub> violations...</td></tr></tbody>
+      </table>
 
       <h2 style="margin-top:10px;">V2X / LoRaWAN Edge Alert Packet (Live)</h2>
       <pre class="payload" id="lora-payload">{}</pre>
@@ -323,6 +331,13 @@
       box.className = 'beacon-box ' + d.risk_level;
       document.getElementById('beacon-level').textContent = 'BEACON: ' + d.risk_level;
       document.getElementById('beacon-msg').textContent = d.alert_message;
+      const rBar = document.getElementById('risk-bar');
+      rBar.style.width = Math.max(8, Math.round(d.risk_score * 100)) + '%';
+      rBar.style.background = d.risk_level === 'CRITICAL' ? 'var(--red)' : (d.risk_level === 'CAUTION' ? 'var(--amber)' : 'var(--green)');
+      if (d.risk_level === 'CRITICAL') {
+        playBeaconBeep();
+        captureIncident(document.getElementById('ai-canvas'), d);
+      }
 
       document.getElementById('m-safe').textContent = d.safe_speed_kmh + ' km/h';
       document.getElementById('m-sight').textContent = d.effective_sight_m + ' m';
@@ -398,6 +413,70 @@
 
     let isDetecting = false;
     let lastInferenceMs = 0;
+    let audioEnabled = false;
+    let lastSnapTime = 0;
+    let incidents = [];
+
+    function toggleAudio() {
+      audioEnabled = !audioEnabled;
+      const b = document.getElementById('btn-audio');
+      b.textContent = audioEnabled ? 'Audible Beacon: ON' : 'Audible Beacon: OFF';
+      b.classList.toggle('active', audioEnabled);
+    }
+
+    function playBeaconBeep() {
+      if (!audioEnabled) return;
+      try {
+        const ac = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sine'; osc.frequency.value = 880;
+        gain.gain.value = 0.06;
+        osc.connect(gain); gain.connect(ac.destination);
+        osc.start(); osc.stop(ac.currentTime + 0.12);
+      } catch (e) {}
+    }
+
+    function applyLiveWeatherFX(ctx, W, H) {
+      const cond = document.getElementById('in-cond').value;
+      if (cond === 'NIGHT_GLARE') {
+        ctx.fillStyle = 'rgba(5, 8, 18, 0.52)';
+        ctx.fillRect(0, 0, W, H);
+        const grad = ctx.createRadialGradient(W * 0.45, H * 0.55, 6, W * 0.45, H * 0.55, 110);
+        grad.addColorStop(0, 'rgba(255, 250, 220, 0.48)');
+        grad.addColorStop(1, 'rgba(255, 250, 220, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+      } else if (cond === 'FOG_RAIN') {
+        ctx.fillStyle = 'rgba(185, 195, 200, 0.36)';
+        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = 'rgba(225, 235, 245, 0.55)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 45; i++) {
+          const rx = Math.random() * W;
+          const ry = Math.random() * H;
+          ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 5, ry + 16); ctx.stroke();
+        }
+      }
+    }
+
+    function captureIncident(canvas, d) {
+      const now = performance.now();
+      if (now - lastSnapTime < 3500 || tracks.length === 0) return;
+      lastSnapTime = now;
+      const thumb = canvas.toDataURL('image/jpeg', 0.6);
+      incidents.unshift({
+        thumb,
+        time: new Date().toLocaleTimeString(),
+        cls: d.vehicle_class.toUpperCase(),
+        spd: d.speed_kmh,
+        ssd95: d.ssd95_m
+      });
+      incidents = incidents.slice(0, 3);
+      document.getElementById('incident-body').innerHTML = incidents.map(ev =>
+        `<tr><td><img src="${ev.thumb}" style="width:48px;height:26px;object-fit:cover;border-radius:4px;"/></td><td>${ev.time}</td><td>${ev.cls}</td><td style="color:var(--red);font-weight:700;">${ev.spd} km/h</td><td>${ev.ssd95}m</td></tr>`
+      ).join('');
+    }
 
     function runFrameLoop() {
       const video = document.getElementById('ai-video');
@@ -406,6 +485,7 @@
 
       if (video.readyState >= 2) {
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        applyLiveWeatherFX(ctx, canvas.width, canvas.height);
 
         // Run non-blocking TF.js detection without stalling 60fps video playback
         if (cocoModel && !isDetecting) {
