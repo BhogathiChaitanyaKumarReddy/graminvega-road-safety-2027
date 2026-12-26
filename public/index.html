@@ -413,7 +413,8 @@
         ctx.fillStyle = col;
         ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#e2e8f0';
-        ctx.fillText(`#${t.id} ${t.speedKmh}km/h`, Math.min(W - 80, px + 8), py + 3);
+        const rName = t.vClass === 'two_wheeler' ? 'Bike' : (t.vClass === 'heavy_vehicle' ? 'Truck' : 'Car');
+        ctx.fillText(`${rName} ${t.id} (${t.speedKmh}km/h)`, Math.min(W - 95, px + 8), py + 3);
       });
     }
 
@@ -499,7 +500,8 @@
       off.width = 160; off.height = 90;
       off.getContext('2d').drawImage(video, sx, sy, Math.max(1, sw), Math.max(1, sh), 0, 0, 160, 90);
       const thumb = off.toDataURL('image/jpeg', 0.7);
-      const carNo = `VEH-#${peakTrk.id}`;
+      const labelMap = { two_wheeler: 'Bike', car: 'Car', heavy_vehicle: 'Truck' };
+      const carNo = `${labelMap[peakTrk.vClass] || 'Car'} ${peakTrk.id}`;
       incidents.unshift({
         thumb,
         time: new Date().toLocaleTimeString(),
@@ -510,7 +512,7 @@
       });
       incidents = incidents.slice(0, 3);
       document.getElementById('incident-body').innerHTML = incidents.map(ev =>
-        `<tr><td><img src="${ev.thumb}" style="width:48px;height:26px;object-fit:cover;border-radius:4px;"/></td><td>${ev.time}</td><td><strong>${ev.carNo}</strong> (${ev.cls})</td><td style="color:var(--red);font-weight:700;">${ev.spd} km/h</td><td>${ev.ssd95}m</td></tr>`
+        `<tr><td><img src="${ev.thumb}" style="width:48px;height:26px;object-fit:cover;border-radius:4px;"/></td><td>${ev.time}</td><td><strong>${ev.carNo}</strong></td><td style="color:var(--red);font-weight:700;">${ev.spd} km/h</td><td>${ev.ssd95}m</td></tr>`
       ).join('');
     }
 
@@ -571,7 +573,8 @@
           ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
           ctx.fillStyle = col; ctx.fillRect(x, Math.max(0, y - 18), 165, 18);
           ctx.fillStyle = '#ffffff'; ctx.font = 'bold 11px sans-serif';
-          ctx.fillText(`#${t.id} ${t.label.toUpperCase()} | ${t.speedKmh} km/h`, x + 4, Math.max(12, y - 5));
+          const boxName = t.vClass === 'two_wheeler' ? 'Bike' : (t.vClass === 'heavy_vehicle' ? 'Truck' : 'Car');
+          ctx.fillText(`${boxName} ${t.id} | ${t.speedKmh} km/h`, x + 4, Math.max(12, y - 5));
         });
       }
       requestAnimationFrame(runFrameLoop);
