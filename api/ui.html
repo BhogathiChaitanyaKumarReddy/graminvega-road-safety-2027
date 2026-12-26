@@ -327,10 +327,21 @@
       return [b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], 1];
     }
 
-    const ROAD_H = solveHomography(
-      [[0.34, 0.35], [0.66, 0.35], [0.94, 0.94], [0.06, 0.94]],
-      [[0, 90], [14, 90], [14, 0], [0, 0]]
-    );
+    const CORRIDOR_CALIBRATIONS = [
+      { pts: [[0.34, 0.35], [0.66, 0.35], [0.94, 0.94], [0.06, 0.94]], widthM: 14.0, lenM: 90.0 },
+      { pts: [[0.24, 0.25], [0.76, 0.25], [0.92, 0.94], [0.08, 0.94]], widthM: 7.5, lenM: 80.0 },
+      { pts: [[0.28, 0.28], [0.78, 0.28], [0.94, 0.94], [0.10, 0.94]], widthM: 7.5, lenM: 85.0 }
+    ];
+    let activeCalib = CORRIDOR_CALIBRATIONS[0];
+    let ROAD_H = solveHomography(activeCalib.pts, [[0, activeCalib.lenM], [activeCalib.widthM, activeCalib.lenM], [activeCalib.widthM, 0], [0, 0]]);
+
+    function updateCalibrationForCorridor(idx) {
+      activeCalib = CORRIDOR_CALIBRATIONS[idx] || CORRIDOR_CALIBRATIONS[0];
+      ROAD_H = solveHomography(
+        activeCalib.pts,
+        [[0, activeCalib.lenM], [activeCalib.widthM, activeCalib.lenM], [activeCalib.widthM, 0], [0, 0]]
+      );
+    }
 
     function projectToMeters(u, v) {
       const denom = ROAD_H[6] * u + ROAD_H[7] * v + ROAD_H[8];
@@ -618,7 +629,7 @@
 
         if (showROI) {
           const W = canvas.width, H = canvas.height;
-          const pts = [[0.34*W, 0.35*H], [0.66*W, 0.35*H], [0.94*W, 0.94*H], [0.06*W, 0.94*H]];
+          const pts = activeCalib.pts.map(p => [p[0] * W, p[1] * H]);
           ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
           ctx.lineWidth = 1.5;
           ctx.setLineDash([6, 4]);
@@ -720,6 +731,7 @@
       const lat = parseFloat(opt.getAttribute('data-lat') || '20.817680');
       const lon = parseFloat(opt.getAttribute('data-lon') || '84.992176');
       const name = opt.getAttribute('data-name') || 'NH55 Sambalpur-Kataka Hwy';
+      updateCalibrationForCorridor(idx);
       updateCorridorMap(lat, lon, opt.value, name, idx);
       const video = document.getElementById('ai-video');
       if (video && !video.src.endsWith(vidSrc)) {
