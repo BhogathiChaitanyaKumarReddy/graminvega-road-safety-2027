@@ -1,4 +1,4 @@
-"""Generate a 55-second (< 2 min) working PoC Demo Video directly from GraminVega's pipeline."""
+"""Generate a 45-second (< 2 min) Demo Video using 100% real highway footage + YOLOv8n + live HUD."""
 
 from pathlib import Path
 import cv2
@@ -13,25 +13,21 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT_MP4 = ROOT / "submission_package" / "03_Demo_Video_GraminVega.mp4"
 
 
-def _banner_frame(w: int, h: int, title: str, lines: list[str], accent=(56, 189, 248)) -> np.ndarray:
-    img = np.full((h, w, 3), (12, 16, 24), dtype=np.uint8)
-    cv2.rectangle(img, (0, 0), (w, 6), accent, -1)
-    cv2.putText(img, title, (42, 82), cv2.FONT_HERSHEY_SIMPLEX, 0.85, accent, 2, cv2.LINE_AA)
-    y = 140
-    for line in lines:
-        cv2.putText(img, line, (42, y), cv2.FONT_HERSHEY_SIMPLEX, 0.54, (230, 236, 245), 1, cv2.LINE_AA)
-        y += 38
-    cv2.putText(img, "GraminVega | Theme 1: Safer Speeds on Rural Roads & Highways", (42, h - 24), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (140, 155, 175), 1, cv2.LINE_AA)
-    return img
-
-
-def _render_clip(writer: cv2.VideoWriter, video_path: Path, max_frames: int, subtitle: str, cfg: dict) -> None:
+def main() -> None:
+    OUT_MP4.parent.mkdir(parents=True, exist_ok=True)
+    cfg = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
     cam = cfg["camera"]
-    w, h = 640, 360
-    cap = cv2.VideoCapture(str(video_path))
+    vid_path = ROOT / "data" / "scenarios" / "real_highway.mp4"
+
+    # Output 960x540 (640x360 live real video + 320px telemetry HUD + top/bottom bars)
+    W, H = 960, 540
+    fps = 25
+    writer = cv2.VideoWriter(str(OUT_MP4), cv2.VideoWriter_fourcc(*"mp4v"), fps, (W, H))
+
+    cap = cv2.VideoCapture(str(vid_path))
     tracker = MonocularSpeedTracker(
-        frame_width=w,
-        frame_height=h,
+        frame_width=640,
+        frame_height=360,
         fps=float(cam["fps"]),
         src_norm=cam["src_norm"],
         road_width_m=float(cam["road_width_m"]),
@@ -40,12 +36,16 @@ def _render_clip(writer: cv2.VideoWriter, video_path: Path, max_frames: int, sub
     base_sight = float(cfg["site"]["available_sight_distance_m"])
     grade = float(cfg["site"]["road_grade"])
 
-    count = 0
-    while count < max_frames:
+    max_frames = fps * 42  # 42 seconds of real footage
+    fi = 0
+    while fi < max_frames:
         ok, frame = cap.read()
         if not ok:
-            break
-        frame = cv2.resize(frame, (w, h))
+            cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+            continue
+        frame = cv2.resize(frame, (640, 360))
+        t_sec = fi / float(fps)
+
         weather = estimate_weather(frame, base_sight_m=base_sight)
         cond = RoadConditions(
             available_sight_m=weather.effective_sight_m,
@@ -57,11 +57,16 @@ def _render_clip(writer: cv2.VideoWriter, video_path: Path, max_frames: int, sub
         tracks = tracker.step(frame)
 
         top_level = "SAFE"
+        max_spd = 0.0
+        max_ssd95 = 0.0
         for trk in tracks:
             x, y, bw, bh = trk.bbox
             risk = assess_vehicle_risk(trk.speed_kmh, max(0.0, trk.pos_m[1]), cond, trk.speed_std_kmh, trk.vehicle_class)
+            if risk.speed_kmh > max_spd:
+                max_spd = risk.speed_kmh
+                max_ssd95 = risk.stopping_distance_95_m
             if risk.risk_level == "CRITICAL":
-                col = (40, 40, 245)
+                col = (45, 45, 240)
                 top_level = "CRITICAL"
             elif risk.risk_level == "CAUTION":
                 col = (0, 185, 255)
@@ -72,59 +77,54 @@ def _render_clip(writer: cv2.VideoWriter, video_path: Path, max_frames: int, sub
             cv2.rectangle(frame, (x, y), (x + bw, y + bh), col, 2)
             cls_tag = {"two_wheeler": "2W", "car": "CAR", "heavy_vehicle": "HV"}.get(trk.vehicle_class, "VEH")
             lbl = f"#{trk.track_id} {cls_tag} {risk.speed_kmh:.0f}km/h | SSD95:{risk.stopping_distance_95_m:.0f}m"
-            cv2.rectangle(frame, (x, max(0, y - 18)), (min(w, x + 235), y), col, -1)
+            cv2.rectangle(frame, (x, max(0, y - 18)), (min(640, x + 235), y), col, -1)
             cv2.putText(frame, lbl, (x + 3, max(12, y - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (255, 255, 255), 1, cv2.LINE_AA)
 
-        hud_col = (30, 30, 200) if top_level == "CRITICAL" else ((0, 130, 200) if top_level == "CAUTION" else (30, 110, 45))
-        cv2.rectangle(frame, (0, 0), (w, 28), hud_col, -1)
-        cv2.putText(frame, f"{subtitle} | BEACON: {top_level} | Safe <= {safe_spd:.0f} km/h", (10, 19), cv2.FONT_HERSHEY_SIMPLEX, 0.43, (255, 255, 255), 1, cv2.LINE_AA)
-        writer.write(frame)
-        count += 1
+        # Compose 960x540 Command Center Frame
+        canvas = np.full((H, W, 3), (11, 15, 23), dtype=np.uint8)
+        # Top Header
+        cv2.rectangle(canvas, (0, 0), (W, 56), (16, 23, 35), -1)
+        cv2.putText(canvas, "GraminVega-Pro | YOLOv8n + Kalman SSD95 Edge-AI System", (20, 35), cv2.FONT_HERSHEY_SIMPLEX, 0.72, (56, 189, 248), 2, cv2.LINE_AA)
+
+        # Place real 640x360 video on left
+        canvas[76:436, 20:660] = frame
+
+        # Right Telemetry Sidebar
+        cv2.rectangle(canvas, (680, 76), (940, 436), (16, 23, 35), -1)
+        b_col = (40, 40, 220) if top_level == "CRITICAL" else ((0, 155, 230) if top_level == "CAUTION" else (34, 150, 70))
+        cv2.rectangle(canvas, (692, 90), (928, 146), b_col, -1)
+        cv2.putText(canvas, f"BEACON: {top_level}", (704, 125), cv2.FONT_HERSHEY_SIMPLEX, 0.62, (255, 255, 255), 2, cv2.LINE_AA)
+
+        metrics = [
+            f"Vehicles Tracked: {len(tracks)}",
+            f"Peak Speed: {max_spd:.1f} km/h",
+            f"Peak SSD95: {max_ssd95:.1f} m",
+            f"Sight Limit: {cond.available_sight_m:.0f} m",
+            f"Safe Speed: <= {safe_spd:.0f} km/h",
+            f"Weather: {weather.condition}",
+            f"Friction (f): {cond.friction}",
+            "Node Cost: Rs. 4,200",
+            "Radar Cost: Rs. 8,00,000+",
+        ]
+        y_m = 180
+        for m in metrics:
+            cv2.putText(canvas, m, (700, y_m), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (226, 232, 240), 1, cv2.LINE_AA)
+            y_m += 28
+
+        # Bottom Story Caption Bar (Problem -> Solution -> Impact)
+        cv2.rectangle(canvas, (0, 456), (W, H), (16, 23, 35), -1)
+        if t_sec < 10.0:
+            cap_txt = "PROBLEM: 70.8% of Indian road deaths are rural; ~70% involve over-speeding on blind curves."
+        elif t_sec < 30.0:
+            cap_txt = "SOLUTION: YOLOv8n + Kalman SSD95 predicts braking distance & flashes solar beacon BEFORE curve."
+        else:
+            cap_txt = "IMPACT: 190x cheaper (Rs. 4,200 vs Rs. 8L) | Live: graminvega-road-safety.vercel.app"
+        cv2.putText(canvas, cap_txt, (20, 504), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (240, 248, 255), 1, cv2.LINE_AA)
+
+        writer.write(canvas)
+        fi += 1
+
     cap.release()
-
-
-def main() -> None:
-    OUT_MP4.parent.mkdir(parents=True, exist_ok=True)
-    cfg = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
-    fps = 25
-    w, h = 640, 360
-    writer = cv2.VideoWriter(str(OUT_MP4), cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
-
-    # 1. Problem (8s)
-    f_prob = _banner_frame(
-        w, h,
-        "THE PROBLEM: RURAL BLIND CURVES",
-        [
-            "70.8% of India's road deaths happen in rural areas (2024).",
-            "~70% of crashes are linked to over-speeding.",
-            "Radar gantries cost Rs. 8,00,000+ & only penalize AFTER crashes.",
-            "GraminVega: Rs. 4,200 Solar Edge-AI Proactive Curve Beacon.",
-        ],
-        accent=(80, 120, 255),
-    )
-    for _ in range(fps * 8):
-        writer.write(f_prob)
-
-    # 2. Live Working PoC (35s across Real Highway + Monsoon Fog + Night Glare)
-    _render_clip(writer, ROOT / "data" / "scenarios" / "real_highway.mp4", fps * 15, "LIVE YOLOv8n + KALMAN SSD95", cfg)
-    _render_clip(writer, ROOT / "data" / "scenarios" / "monsoon_fog.mp4", fps * 10, "MONSOON FOG (f=0.25)", cfg)
-    _render_clip(writer, ROOT / "data" / "scenarios" / "night_glare.mp4", fps * 10, "NIGHT GLARE SUPPRESSION", cfg)
-
-    # 3. Impact & Next Steps (10s)
-    f_imp = _banner_frame(
-        w, h,
-        "IMPACT & DEPLOYMENT ECONOMICS",
-        [
-            "Night Glare Ablation: 14.48 -> 11.15 km/h MAE (-23% error).",
-            "190x Cheaper: Rs. 4,200 Solar Node vs Rs. 8,00,000+ Radar.",
-            "Live App: https://graminvega-road-safety.vercel.app",
-            "Next: 10-Node Field Pilot on NH-55 Odisha Blind Curves.",
-        ],
-        accent=(90, 210, 120),
-    )
-    for _ in range(fps * 10):
-        writer.write(f_imp)
-
     writer.release()
     print(f"Created {OUT_MP4.name} ({round(OUT_MP4.stat().st_size / 1024, 1)} KB)")
 
