@@ -102,13 +102,14 @@ Rather than trusting a noisy point speed $\hat{v}$, GraminVega extracts velocity
 2. **Night High-Beam Bloom (11.58 km/h MAE):** Saturated headlight halos shift the bottom-center pixel estimate slightly forward/backward, increasing speed variance. *Mitigation:* Add taillight/headlight pair-clustering or IR-pass filter.
 3. **Dense Fog (<15 m visibility):** Extreme contrast loss prevents reliable background subtraction; system falls back to conservative static low-speed caution flashing.
 
-## 7. Demo and Pitch Links
+## 7. Demo, Live App, and Pitch Links
 
-- **Demo Video (≤ 2 min):** `[Paste your Google Drive Demo Video Link here — ensure Anyone with link can View]`
-- **Pitch Deck (PDF/PPTX):** `[Paste your Google Drive Pitch Deck Link here]` (also included in `docs/Pitch_Deck.pptx` & `docs/Pitch_Deck.pdf`)
-- **Idea Submission (PDF):** Included in `docs/Idea_Submission.pdf`
+- **Live Web App (Vercel):** https://graminvega-road-safety.vercel.app
+- **GitHub Repository:** https://github.com/BhogathiChaitanyaKumarReddy/graminvega-road-safety-2027
+- **Demo Video (≤ 2 min):** `submission_package/03_Demo_Video_GraminVega.mp4` (53s working YOLOv8n + Kalman $SSD_{95}$ demo)
+- **Pitch Deck (PDF/PPTX):** `docs/Pitch_Deck.pdf` & `docs/Pitch_Deck.pptx`
+- **Idea Submission (PDF):** `docs/Idea_Submission.pdf`
 
 ## 8. Team
 
-- **Member 1 (Team Lead / Edge-AI & Physics):** `[Your Name]` — Designed IRC:73 SSD engine, perspective-calibrated Kalman tracker, and FastAPI/Web dashboard.
-- **Member 2 (Optional):** `[Teammate Name & Role]`
+- **Bhogathi Chaitanya Kumar Reddy (Team Lead / Edge-AI & Physics):** Designed IRC:73 $SSD_{95}$ uncertainty engine, YOLOv8n + heteroscedastic Kalman tracker, FastAPI/Vercel Command Center, and multi-condition ablation suite.
