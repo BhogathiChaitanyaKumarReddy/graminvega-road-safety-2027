@@ -15,6 +15,7 @@ description: >-
 ## 2. Rebuild Submission Deliverables
 - Executive PDF & Pitch Deck: `python docs/generate_docs.py`
 - 100% Real-Footage YOLOv8n Demo Video: `python -m docs.make_demo_video`
+- Re-encode OpenCV `mp4v` outputs to browser-native H.264 (`libx264`, `yuv420p`, `+faststart`) using `imageio-ffmpeg` before deploying to Vercel or uploading to Google Drive.
 - Keep `README.md`, `Idea_Submission.pdf`, and `Pitch_Deck.pptx` synchronized with observed `evaluate.py` metrics.
 
 ## 3. Deploy & Sync
