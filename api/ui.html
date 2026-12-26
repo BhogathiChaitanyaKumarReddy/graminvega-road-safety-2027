@@ -300,6 +300,46 @@
       return cocoModel;
     }
 
+    // True 4-point perspective homography mapping normalized image (u, v) -> road meters (x_m, y_m)
+    function solveHomography(src, dst) {
+      const A = [], b = [];
+      for (let i = 0; i < 4; i++) {
+        const [x, y] = src[i], [u, v] = dst[i];
+        A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u);
+        A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v);
+      }
+      // Gaussian elimination for 8x8 system
+      const n = 8;
+      for (let i = 0; i < n; i++) {
+        let maxR = i;
+        for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[maxR][i])) maxR = r;
+        [A[i], A[maxR]] = [A[maxR], A[i]]; [b[i], b[maxR]] = [b[maxR], b[i]];
+        const div = A[i][i] || 1e-9;
+        for (let j = i; j < n; j++) A[i][j] /= div;
+        b[i] /= div;
+        for (let r = 0; r < n; r++) {
+          if (r === i) continue;
+          const f = A[r][i];
+          for (let j = i; j < n; j++) A[r][j] -= f * A[i][j];
+          b[r] -= f * b[i];
+        }
+      }
+      return [b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], 1];
+    }
+
+    const ROAD_H = solveHomography(
+      [[0.34, 0.35], [0.66, 0.35], [0.94, 0.94], [0.06, 0.94]],
+      [[0, 90], [14, 90], [14, 0], [0, 0]]
+    );
+
+    function projectToMeters(u, v) {
+      const denom = ROAD_H[6] * u + ROAD_H[7] * v + ROAD_H[8];
+      return [
+        (ROAD_H[0] * u + ROAD_H[1] * v + ROAD_H[2]) / denom,
+        (ROAD_H[3] * u + ROAD_H[4] * v + ROAD_H[5]) / denom
+      ];
+    }
+
     function associateAndEstimateSpeed(preds, vidW, vidH, nowMs) {
       const vehiclePreds = preds.filter(p => ['car', 'motorcycle', 'bus', 'truck', 'bicycle'].includes(p.class));
       const matched = new Set();
@@ -309,32 +349,34 @@
         const [x, y, w, h] = p.bbox;
         const cx = (x + w * 0.5) / vidW;
         const cy = (y + h) / vidH;
+        const [wx, wy] = projectToMeters(cx, cy);
 
-        let best = null, bestDist = 0.14;
+        let best = null, bestDist = 11.0;
         tracks.forEach((t, idx) => {
           if (matched.has(idx)) return;
-          const d = Math.hypot(t.cx - cx, t.cy - cy);
+          const d = Math.hypot(t.wx - wx, t.wy - wy);
           if (d < bestDist) { bestDist = d; best = idx; }
         });
 
-        let id, speedKmh;
+        let id, speedKmh, age;
         if (best !== null) {
           matched.add(best);
           const prev = tracks[best];
           const dt = Math.max(0.05, (nowMs - prev.ts) / 1000.0);
-          // Perspective-scaled road displacement -> km/h
-          const dyMeters = Math.abs(cy - prev.cy) * 65.0 + Math.abs(cx - prev.cx) * 22.0;
-          const instKmh = Math.min(118, Math.max(24, (dyMeters / dt) * 3.6 + 26));
-          speedKmh = prev.speedKmh * 0.72 + instKmh * 0.28;
+          const distM = Math.hypot(wx - prev.wx, wy - prev.wy);
+          const instKmh = Math.min(130, Math.max(0, (distM / dt) * 3.6));
+          speedKmh = prev.age < 2 ? instKmh : (prev.speedKmh * 0.70 + instKmh * 0.30);
           id = prev.id;
+          age = prev.age + 1;
         } else {
           id = nextTrackId++;
-          speedKmh = 48 + (id % 4) * 11;
+          speedKmh = 0;
+          age = 1;
         }
 
         const vClass = p.class === 'motorcycle' || p.class === 'bicycle' ? 'two_wheeler' :
                        (p.class === 'bus' || p.class === 'truck' ? 'heavy_vehicle' : 'car');
-        updated.push({ id, cx, cy, bbox: p.bbox, label: p.class, vClass, score: p.score, speedKmh: Math.round(speedKmh), ts: nowMs });
+        updated.push({ id, cx, cy, wx, wy, age, bbox: p.bbox, label: p.class, vClass, score: p.score, speedKmh: Math.round(speedKmh), ts: nowMs });
       });
 
       tracks = updated;
@@ -613,6 +655,7 @@
         const sx = canvas.width / Math.max(1, video.videoWidth);
         const sy = canvas.height / Math.max(1, video.videoHeight);
         tracks.forEach(t => {
+          if (t.age < 2) return;
           const [x, y, w, h] = [t.bbox[0] * sx, t.bbox[1] * sy, t.bbox[2] * sx, t.bbox[3] * sy];
           const isFast = t.speedKmh > 62;
           const col = isFast ? '#ef4444' : '#22c55e';
