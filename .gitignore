@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+data/uploads/
+GraminVega_PoC.zip
+submission_package/

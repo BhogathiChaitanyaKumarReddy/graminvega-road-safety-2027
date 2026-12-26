@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: graminvega-road-safety
+    runtime: docker
+    plan: free
+    autoDeploy: true

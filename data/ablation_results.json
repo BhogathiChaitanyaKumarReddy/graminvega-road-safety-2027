@@ -1,0 +1,110 @@
+{
+  "baseline_no_glare_suppression": {
+    "clear_day_curve": {
+      "title": "Clear Day - Blind Curve (NH-55 Rural)",
+      "vehicles_total": 4,
+      "vehicles_matched": 4,
+      "detection_recall": 1.0,
+      "speed_mae_kmh": 6.19,
+      "mean_kalman_std_kmh": 11.3,
+      "avg_fps": 119.7,
+      "weather_detected": [
+        "CLEAR_DAY"
+      ],
+      "critical_alerts_frames": 244
+    },
+    "night_glare": {
+      "title": "Unlit Night - Oncoming High-Beam Glare",
+      "vehicles_total": 2,
+      "vehicles_matched": 1,
+      "detection_recall": 0.5,
+      "speed_mae_kmh": 3.95,
+      "mean_kalman_std_kmh": 10.56,
+      "avg_fps": 125.0,
+      "weather_detected": [
+        "NIGHT"
+      ],
+      "critical_alerts_frames": 154
+    },
+    "monsoon_fog": {
+      "title": "Monsoon Rain & Fog - Wet Curve (f=0.25)",
+      "vehicles_total": 2,
+      "vehicles_matched": 2,
+      "detection_recall": 1.0,
+      "speed_mae_kmh": 10.83,
+      "mean_kalman_std_kmh": 11.2,
+      "avg_fps": 125.3,
+      "weather_detected": [
+        "FOG_RAIN"
+      ],
+      "critical_alerts_frames": 106
+    },
+    "occlusion_village": {
+      "title": "Rural Market Crossing - Partial Occlusion",
+      "vehicles_total": 2,
+      "vehicles_matched": 1,
+      "detection_recall": 0.5,
+      "speed_mae_kmh": 3.7,
+      "mean_kalman_std_kmh": 11.3,
+      "avg_fps": 122.3,
+      "weather_detected": [
+        "CLEAR_DAY"
+      ],
+      "critical_alerts_frames": 93
+    }
+  },
+  "graminvega_pro": {
+    "clear_day_curve": {
+      "title": "Clear Day - Blind Curve (NH-55 Rural)",
+      "vehicles_total": 4,
+      "vehicles_matched": 4,
+      "detection_recall": 1.0,
+      "speed_mae_kmh": 6.19,
+      "mean_kalman_std_kmh": 11.3,
+      "avg_fps": 125.3,
+      "weather_detected": [
+        "CLEAR_DAY"
+      ],
+      "critical_alerts_frames": 244
+    },
+    "night_glare": {
+      "title": "Unlit Night - Oncoming High-Beam Glare",
+      "vehicles_total": 2,
+      "vehicles_matched": 1,
+      "detection_recall": 0.5,
+      "speed_mae_kmh": 4.7,
+      "mean_kalman_std_kmh": 10.61,
+      "avg_fps": 110.2,
+      "weather_detected": [
+        "NIGHT"
+      ],
+      "critical_alerts_frames": 179
+    },
+    "monsoon_fog": {
+      "title": "Monsoon Rain & Fog - Wet Curve (f=0.25)",
+      "vehicles_total": 2,
+      "vehicles_matched": 2,
+      "detection_recall": 1.0,
+      "speed_mae_kmh": 10.22,
+      "mean_kalman_std_kmh": 11.35,
+      "avg_fps": 96.0,
+      "weather_detected": [
+        "FOG_RAIN"
+      ],
+      "critical_alerts_frames": 104
+    },
+    "occlusion_village": {
+      "title": "Rural Market Crossing - Partial Occlusion",
+      "vehicles_total": 2,
+      "vehicles_matched": 1,
+      "detection_recall": 0.5,
+      "speed_mae_kmh": 3.7,
+      "mean_kalman_std_kmh": 11.3,
+      "avg_fps": 127.2,
+      "weather_detected": [
+        "CLEAR_DAY"
+      ],
+      "critical_alerts_frames": 93
+    }
+  }
+}

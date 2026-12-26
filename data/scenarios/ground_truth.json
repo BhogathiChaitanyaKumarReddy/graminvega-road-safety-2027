@@ -1,0 +1,94 @@
+{
+  "clear_day_curve": {
+    "title": "Clear Day - Blind Curve (NH-55 Rural)",
+    "video_path": "C:\\Users\\bhoga\\Downloads\\IIT\\data\\scenarios\\clear_day_curve.mp4",
+    "mode": "day",
+    "available_sight_m": 65.0,
+    "vehicles": [
+      {
+        "id": "SUV_1",
+        "type": "car",
+        "true_speed_kmh": 88.0,
+        "t_start": 0.4
+      },
+      {
+        "id": "CAR_2",
+        "type": "car",
+        "true_speed_kmh": 52.0,
+        "t_start": 1.2
+      },
+      {
+        "id": "MOTO_3",
+        "type": "bike",
+        "true_speed_kmh": 44.0,
+        "t_start": 4.2
+      },
+      {
+        "id": "TRACTOR_4",
+        "type": "truck",
+        "true_speed_kmh": 26.0,
+        "t_start": 5.8
+      }
+    ]
+  },
+  "night_glare": {
+    "title": "Unlit Night - Oncoming High-Beam Glare",
+    "video_path": "C:\\Users\\bhoga\\Downloads\\IIT\\data\\scenarios\\night_glare.mp4",
+    "mode": "night_glare",
+    "available_sight_m": 47.0,
+    "vehicles": [
+      {
+        "id": "TRUCK_1",
+        "type": "truck",
+        "true_speed_kmh": 78.0,
+        "t_start": 0.5
+      },
+      {
+        "id": "BIKE_2",
+        "type": "bike",
+        "true_speed_kmh": 48.0,
+        "t_start": 4.5
+      }
+    ]
+  },
+  "monsoon_fog": {
+    "title": "Monsoon Rain & Fog - Wet Curve (f=0.25)",
+    "video_path": "C:\\Users\\bhoga\\Downloads\\IIT\\data\\scenarios\\monsoon_fog.mp4",
+    "mode": "fog_rain",
+    "available_sight_m": 42.0,
+    "vehicles": [
+      {
+        "id": "CAR_1",
+        "type": "car",
+        "true_speed_kmh": 72.0,
+        "t_start": 0.5
+      },
+      {
+        "id": "BIKE_2",
+        "type": "bike",
+        "true_speed_kmh": 38.0,
+        "t_start": 4.4
+      }
+    ]
+  },
+  "occlusion_village": {
+    "title": "Rural Market Crossing - Partial Occlusion",
+    "video_path": "C:\\Users\\bhoga\\Downloads\\IIT\\data\\scenarios\\occlusion_village.mp4",
+    "mode": "occlusion",
+    "available_sight_m": 55.0,
+    "vehicles": [
+      {
+        "id": "BUS_1",
+        "type": "truck",
+        "true_speed_kmh": 64.0,
+        "t_start": 0.5
+      },
+      {
+        "id": "CAR_2",
+        "type": "car",
+        "true_speed_kmh": 74.0,
+        "t_start": 1.0
+      }
+    ]
+  }
+}

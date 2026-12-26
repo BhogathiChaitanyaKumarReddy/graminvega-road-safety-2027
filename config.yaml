@@ -1,0 +1,29 @@
+# GraminVega Edge-AI Configuration
+site:
+  name: "NH-55 Blind Curve KM 42 (Angul-Cuttack Rural Stretch)"
+  available_sight_distance_m: 65.0
+  road_grade: -0.02          # -2% slight downhill approaching curve
+  posted_speed_limit_kmh: 50.0
+  lane_width_m: 3.5
+
+physics:
+  gravity_mps2: 9.81
+  reaction_time_day_s: 2.5
+  reaction_time_night_s: 3.0
+  friction_dry: 0.35
+  friction_wet: 0.25
+  friction_fog_mud: 0.20
+
+camera:
+  fps: 25
+  width: 640
+  height: 360
+  # Perspective trapezoid on image (normalized 0-1) mapped to road plane (meters)
+  # [top-left, top-right, bottom-right, bottom-left]
+  src_norm:
+    - [0.40, 0.44]
+    - [0.60, 0.44]
+    - [0.88, 0.92]
+    - [0.12, 0.92]
+  road_width_m: 7.0
+  road_length_m: 90.0
