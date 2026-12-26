@@ -22,9 +22,13 @@ def index() -> str:
     return (Path(__file__).resolve().parent / "ui.html").read_text(encoding="utf-8")
 
 
-@app.get("/real_highway.mp4")
+@app.api_route("/real_highway.mp4", methods=["GET", "HEAD"])
 def real_highway_video() -> FileResponse:
-    return FileResponse(Path(__file__).resolve().parent / "real_highway.mp4", media_type="video/mp4")
+    return FileResponse(
+        Path(__file__).resolve().parent / "real_highway.mp4",
+        media_type="video/mp4",
+        headers={"Accept-Ranges": "bytes", "Cache-Control": "public, max-age=86400"},
+    )
 
 
 @app.get("/api/health")
