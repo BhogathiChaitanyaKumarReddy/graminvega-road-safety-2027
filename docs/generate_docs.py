@@ -5,7 +5,7 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import inch
-from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Image as RLImage, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
@@ -103,7 +103,7 @@ def build_idea_pdf() -> Path:
         ("6. Road Safety Impact",
          "Targets a 25–40% reduction in excessive-speed curve approaches at rural blackspots while protecting VRUs (35 km/h cap) and accelerating 108 crash alerts (< 5s). Measurable KPIs: (a) 85th-percentile approach speed reduction (km/h), (b) % of critical SSD95 violations calmed before curve entry, and (c) 6-month pilot crash reduction."),
         ("7. Evidence & Honest Benchmarks",
-         "MoRTH 2024 data: 70.8% rural deaths, ~70% over-speeding crashes, and 36.6% deaths on NHs. Our reproducible benchmark (evaluate.py) achieves 75% recall / 7.90 km/h MAE in Clear Day, 100% recall / 11.40 km/h MAE in Monsoon Fog, and 100% recall / 11.15 km/h MAE in Night Glare (-23% error vs. 14.48 km/h baseline), while honestly reporting 50% recall under low-mount pillar occlusion (mitigated by 4.5m pole mount). Live cloud app: https://graminvega-road-safety.vercel.app (8/8 pytest passing, 0 warnings)."),
+         "MoRTH 2024 data: 70.8% rural deaths, ~70% over-speeding crashes, and 36.6% deaths on NHs. Our reproducible benchmark (evaluate.py) achieves 75% recall / 7.90 km/h MAE in Clear Day, 100% recall / 11.40 km/h MAE in Monsoon Fog, and 100% recall / 11.15 km/h MAE in Night Glare (-23% error vs. 14.48 km/h baseline), while honestly reporting 50% recall under low-mount pillar occlusion (mitigated by 4.5m pole mount). Live cloud app covers 5 exact OpenStreetMap Indian corridors (NH55 Odisha, NH48 Mumbai–Pune R=89.4m, NH44 Bengaluru–Hosur) at https://graminvega-road-safety.vercel.app (13/13 pytest passing, 0 warnings)."),
         ("8. Feasibility & Deployment",
          "Total BOM is ₹4,200 per solar node (Edge SBC ₹1,650 + 1080p Cam ₹850 + 10W Solar/LiFePO4 ₹1,100 + LED Beacon ₹600). Installs on existing roadside poles in < 2 hours by Gram Panchayats, State PWDs, or NHAI concessionaires with zero recurring fiber cost."),
     ]
@@ -172,10 +172,22 @@ def build_idea_pdf() -> Path:
     for head, text in page2_sections:
         story.append(Paragraph(head, sec_style))
         story.append(Paragraph(text, body_style))
-    story.append(Spacer(1, 12))
+    fig1 = DOCS_DIR / "figures" / "real_yolov8_detection.png"
+    fig2 = DOCS_DIR / "figures" / "irc73_ssd_curve.png"
+    if fig1.exists() and fig2.exists():
+        figs = Table(
+            [[
+                RLImage(str(fig1), width=3.4 * inch, height=1.91 * inch),
+                RLImage(str(fig2), width=3.4 * inch, height=1.95 * inch),
+            ]],
+            colWidths=[3.52 * inch, 3.52 * inch],
+        )
+        story.append(Spacer(1, 8))
+        story.append(figs)
+    story.append(Spacer(1, 8))
     story.append(Paragraph("Reproducible Multi-Condition Benchmark (evaluate.py)", sec_style))
     story.append(bench_tbl)
-    story.append(Spacer(1, 12))
+    story.append(Spacer(1, 8))
     story.append(Paragraph("Field Hardware Bill of Materials (BOM)", sec_style))
     story.append(bom_tbl)
 
@@ -222,15 +234,15 @@ SLIDES_DATA = [
     },
     {
         "tag": "04 / CURRENT STAGE",
-        "title": "Working PoC, Live Cloud App & Real Video AI",
+        "title": "Working PoC, 5 Indian Highways & Real Video AI",
         "left_head": "Verified Deliverables",
         "left": [
-            "Live Cloud App: graminvega-road-safety.vercel.app (TF.js COCO-SSD + H.264 video).",
-            "Local Edge PoC: YOLOv8n + Kalman SSD95 + Cropped Car-N Incident Log + CSV Export.",
-            "8/8 automated pytest unit & property tests passing (0 warnings) + GitHub CI.",
-            "Includes HardwareBeaconBridge for USB-serial physical LED actuation & 108 alerts.",
+            "Live Cloud App: graminvega-road-safety.vercel.app (5 OSM corridors: NH55, NH48, NH44).",
+            "Local Edge PoC: YOLOv8n + 3x3 Homography + Cropped Car 1/Car 2 Incident Log + CSV.",
+            "13/13 pytest unit & property tests passing (0 warnings) + GitHub Actions CI.",
+            "Includes advanced_its.py (DCP fog, DPDP blur, head-on TTC, LoRaWAN, iRAD SHA-256).",
         ],
-        "cards": [("8 / 8", "Pytest passing (0 warn)"), ("24/7", "Live Vercel URL"), ("42s", "H.264 real-footage demo")],
+        "cards": [("13 / 13", "Pytest passing (0 warn)"), ("5 Hwys", "Exact OSM + H.264 feeds"), ("42s", "H.264 real-footage demo")],
     },
     {
         "tag": "05 / HONEST RESULTS",
@@ -376,28 +388,47 @@ def build_pitch_pptx() -> Path:
             p.font.color.rgb = c_white
             p.space_after = Pt(14)
 
-        # Right KPI cards (3 stacked)
-        for ci, (big, desc) in enumerate(s["cards"]):
-            top_y = Inches(1.65 + ci * 1.70)
-            rc = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(9.05), top_y, Inches(3.55), Inches(1.50))
-            rc.fill.solid()
-            rc.fill.fore_color.rgb = c_card
-            rc.line.color.rgb = c_accent
+        # Right side: embed authentic engineering figure on Slide 3 & Slide 6, KPI cards on others
+        fig_det = DOCS_DIR / "figures" / "real_yolov8_detection.png"
+        fig_ssd = DOCS_DIR / "figures" / "irc73_ssd_curve.png"
+        if idx == 3 and fig_det.exists():
+            slide.shapes.add_picture(str(fig_det), Inches(8.95), Inches(1.85), width=Inches(3.75))
+            cap = slide.shapes.add_textbox(Inches(8.95), Inches(4.15), Inches(3.75), Inches(0.6))
+            cp = cap.text_frame.paragraphs[0]
+            cp.text = "Real Highway Output: YOLOv8n + 4-Pt ROI + SSD95"
+            cp.font.name = "Calibri"
+            cp.font.size = Pt(12)
+            cp.font.color.rgb = c_muted
+        elif idx == 6 and fig_ssd.exists():
+            slide.shapes.add_picture(str(fig_ssd), Inches(8.95), Inches(1.85), width=Inches(3.75))
+            cap = slide.shapes.add_textbox(Inches(8.95), Inches(4.15), Inches(3.75), Inches(0.6))
+            cp = cap.text_frame.paragraphs[0]
+            cp.text = "IRC:73 SSD Curve (Dry f=0.35 vs Wet f=0.25)"
+            cp.font.name = "Calibri"
+            cp.font.size = Pt(12)
+            cp.font.color.rgb = c_muted
+        else:
+            for ci, (big, desc) in enumerate(s["cards"]):
+                top_y = Inches(1.65 + ci * 1.70)
+                rc = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(9.05), top_y, Inches(3.55), Inches(1.50))
+                rc.fill.solid()
+                rc.fill.fore_color.rgb = c_card
+                rc.line.color.rgb = c_accent
 
-            rtb = slide.shapes.add_textbox(Inches(9.28), top_y + Inches(0.22), Inches(3.1), Inches(1.1))
-            rtf = rtb.text_frame
-            rtf.word_wrap = True
-            p1 = rtf.paragraphs[0]
-            p1.text = big
-            p1.font.name = "Calibri"
-            p1.font.size = Pt(28)
-            p1.font.bold = True
-            p1.font.color.rgb = c_accent
-            p2 = rtf.add_paragraph()
-            p2.text = desc
-            p2.font.name = "Calibri"
-            p2.font.size = Pt(13)
-            p2.font.color.rgb = c_muted
+                rtb = slide.shapes.add_textbox(Inches(9.28), top_y + Inches(0.22), Inches(3.1), Inches(1.1))
+                rtf = rtb.text_frame
+                rtf.word_wrap = True
+                p1 = rtf.paragraphs[0]
+                p1.text = big
+                p1.font.name = "Calibri"
+                p1.font.size = Pt(28)
+                p1.font.bold = True
+                p1.font.color.rgb = c_accent
+                p2 = rtf.add_paragraph()
+                p2.text = desc
+                p2.font.name = "Calibri"
+                p2.font.size = Pt(13)
+                p2.font.color.rgb = c_muted
 
         # Footer
         f_box = slide.shapes.add_textbox(Inches(0.75), Inches(6.92), Inches(11.8), Inches(0.35))
@@ -435,22 +466,29 @@ def build_pitch_pdf() -> Path:
         for b in s["left"]:
             bullets_flow.append(Paragraph(f"&bull;&nbsp;&nbsp;{b}", b_style))
 
-        kpi_rows = [[Paragraph(f"<font size=18 color='#0369a1'><b>{big}</b></font><br/><font size=9 color='#475569'>{desc}</font>", styles["Normal"])] for big, desc in s["cards"]]
-        kpi_tbl = Table(kpi_rows, colWidths=[2.7 * inch])
-        kpi_tbl.setStyle(
-            TableStyle(
-                [
-                    ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#f0f9ff")),
-                    ("BOX", (0, 0), (-1, -1), 0.75, colors.HexColor("#38bdf8")),
-                    ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#bae6fd")),
-                    ("TOPPADDING", (0, 0), (-1, -1), 11),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 11),
-                    ("LEFTPADDING", (0, 0), (-1, -1), 12),
-                ]
+        fig_det = DOCS_DIR / "figures" / "real_yolov8_detection.png"
+        fig_ssd = DOCS_DIR / "figures" / "irc73_ssd_curve.png"
+        if idx == 3 and fig_det.exists():
+            right_col = RLImage(str(fig_det), width=3.1 * inch, height=1.74 * inch)
+        elif idx == 6 and fig_ssd.exists():
+            right_col = RLImage(str(fig_ssd), width=3.1 * inch, height=1.78 * inch)
+        else:
+            kpi_rows = [[Paragraph(f"<font size=18 color='#0369a1'><b>{big}</b></font><br/><font size=9 color='#475569'>{desc}</font>", styles["Normal"])] for big, desc in s["cards"]]
+            right_col = Table(kpi_rows, colWidths=[2.7 * inch])
+            right_col.setStyle(
+                TableStyle(
+                    [
+                        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#f0f9ff")),
+                        ("BOX", (0, 0), (-1, -1), 0.75, colors.HexColor("#38bdf8")),
+                        ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#bae6fd")),
+                        ("TOPPADDING", (0, 0), (-1, -1), 11),
+                        ("BOTTOMPADDING", (0, 0), (-1, -1), 11),
+                        ("LEFTPADDING", (0, 0), (-1, -1), 12),
+                    ]
+                )
             )
-        )
 
-        layout = Table([[bullets_flow, kpi_tbl]], colWidths=[7.3 * inch, 2.9 * inch])
+        layout = Table([[bullets_flow, right_col]], colWidths=[7.1 * inch, 3.1 * inch])
         layout.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP")]))
         story.append(layout)
         story.append(Spacer(1, 18))
